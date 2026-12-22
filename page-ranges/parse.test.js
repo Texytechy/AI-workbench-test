@@ -60,3 +60,26 @@ test('reversed ranges throw named RangeError', () => {
 test('safe integer boundary singleton terminates correctly', () => {
   assert.deepEqual(parsePageRanges('9007199254740991', Number.MAX_SAFE_INTEGER), [Number.MAX_SAFE_INTEGER]);
 });
+test('unsafe endpoints throw instead of rounding or collapsing pages', () => {
+  const lastPage = 2 ** 53 + 2;
+  for (const text of [
+    '9007199254740993',
+    '9007199254740992-9007199254740993',
+    '9007199254740991-9007199254740992',
+    '9007199254740992-9007199254740991',
+    '9007199254740992',
+    '1,9007199254740993',
+  ]) {
+    assert.throws(() => parsePageRanges(text, lastPage), {
+      name: 'RangeError', message: /safe integer limit/,
+    });
+  }
+});
+test('safe boundary ranges remain exact with a larger whole-number lastPage', () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  assert.deepEqual(parsePageRanges('9007199254740990-9007199254740991', 2 ** 53 + 2), [max - 1, max]);
+  assert.deepEqual(parsePageRanges('1', Number.MAX_VALUE), [1]);
+  assert.throws(() => parsePageRanges('9007199254740992', max), {
+    name: 'RangeError', message: /above lastPage/,
+  });
+});

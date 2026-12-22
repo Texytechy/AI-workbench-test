@@ -13,6 +13,7 @@ function parsePageRanges(text, lastPage) {
   }
 
   const limit = BigInt(lastPage);
+  const safeLimit = BigInt(Number.MAX_SAFE_INTEGER);
   const ranges = text.split(',').map((part, index) => {
     const trimmed = part.trim();
     if (trimmed === '') {
@@ -29,6 +30,9 @@ function parsePageRanges(text, lastPage) {
     }
     if (start > limit || end > limit) {
       throw new RangeError(`page above lastPage at position ${index + 1}`);
+    }
+    if (start > safeLimit || end > safeLimit) {
+      throw new RangeError(`page above safe integer limit at position ${index + 1}`);
     }
     if (start > end) {
       throw new RangeError(`reversed range at position ${index + 1}`);
