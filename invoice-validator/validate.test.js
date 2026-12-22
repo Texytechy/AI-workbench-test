@@ -101,3 +101,67 @@ test('stated amounts with more than 2 decimals are faults', () => {
   assert.ok(codes(result).includes('INVALID_AMOUNT'));
   assert.equal(result.faults[0].field, 'lines[0].lineTotal');
 });
+
+test('negative quantity is a fault, not an exception', () => {
+  const lines = [{ description: 'Synthetic return', quantity: -2, unitPrice: 5, lineTotal: -10 }];
+  assert.doesNotThrow(() => validateInvoiceTotals(lines, -10, 0, 0, -10));
+  const result = validateInvoiceTotals(lines, -10, 0, 0, -10);
+  assert.equal(result.ok, false);
+  const fault = result.faults.find((f) => f.code === 'NEGATIVE_QUANTITY');
+  assert.ok(fault, 'expected a NEGATIVE_QUANTITY fault');
+  assert.equal(fault.field, 'lines[0].quantity');
+  assert.equal(fault.actual, '-2');
+});
+
+test('sparse arrays: every line position is validated, holes are INVALID_LINE', () => {
+  const onlyHole = validateInvoiceTotals(new Array(1), 0, 0, 0, 0);
+  assert.equal(onlyHole.ok, false);
+  assert.deepEqual(codes(onlyHole), ['INVALID_LINE']);
+  assert.equal(onlyHole.faults[0].field, 'lines[0]');
+
+  // eslint-disable-next-line no-sparse-arrays
+  const trailingHole = [sampleLines()[0], ,];
+  assert.equal(trailingHole.length, 2);
+  const result = validateInvoiceTotals(trailingHole, 125.0, 0, 0, 125.0);
+  assert.equal(result.ok, false);
+  assert.deepEqual(codes(result), ['INVALID_LINE']);
+  assert.equal(result.faults[0].field, 'lines[1]');
+
+  const middle = sampleLines();
+  delete middle[1];
+  const mid = validateInvoiceTotals(middle, 300.0, 8, 24.0, 324.0);
+  assert.equal(mid.ok, false);
+  assert.ok(mid.faults.some((f) => f.code === 'INVALID_LINE' && f.field === 'lines[1]'));
+});
+
+test('non-coercible inputs produce faults, never exceptions', () => {
+  const bare = Object.create(null);
+  const hostile = {
+    [Symbol.toPrimitive]() { throw new Error('must not be called'); },
+    toString() { throw new Error('must not be called'); },
+  };
+  const weird = [bare, hostile, Symbol('s'), 10n, () => 1, [1], 'abc'];
+  for (const value of weird) {
+    assert.doesNotThrow(() => validateInvoiceTotals(sampleLines(), value, 8, 24.0, 324.0));
+    const asSubtotal = validateInvoiceTotals(sampleLines(), value, 8, 24.0, 324.0);
+    assert.equal(asSubtotal.ok, false);
+    assert.ok(asSubtotal.faults.some((f) => f.field === 'subtotal' && f.code === 'INVALID_NUMBER'));
+    for (const f of asSubtotal.faults) assert.equal(typeof f.actual === 'undefined' || typeof f.actual === 'string', true);
+
+    assert.doesNotThrow(() => validateInvoiceTotals(sampleLines(), 300.0, value, value, value));
+    const lines = [{ quantity: value, unitPrice: value, lineTotal: value }];
+    assert.doesNotThrow(() => validateInvoiceTotals(lines, 0, 0, 0, 0));
+    const lineResult = validateInvoiceTotals(lines, 0, 0, 0, 0);
+    assert.ok(lineResult.faults.some((f) => f.field === 'lines[0].quantity' && f.code === 'INVALID_NUMBER'));
+  }
+  assert.equal(validateInvoiceTotals(sampleLines(), bare, 8, 24.0, 324.0).faults[0].actual, 'object');
+});
+
+test('a line whose getter throws is a fault, not an exception', () => {
+  const line = { unitPrice: 1, lineTotal: 1 };
+  Object.defineProperty(line, 'quantity', { enumerable: true, get() { throw new Error('boom'); } });
+  assert.doesNotThrow(() => validateInvoiceTotals([line], 1, 0, 0, 1));
+  const result = validateInvoiceTotals([line], 1, 0, 0, 1);
+  assert.deepEqual(codes(result), ['INVALID_LINE']);
+  assert.equal(result.faults[0].field, 'lines[0]');
+});

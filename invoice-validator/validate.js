@@ -64,6 +64,31 @@ function centsToString(cents) {
   return `${negative ? '-' : ''}${whole}.${frac}`;
 }
 
+// Describe any input for a fault's "actual" field without ever invoking
+// user code (no String()/template coercion of objects, which can throw, e.g.
+// Object.create(null) or a throwing toString / Symbol.toPrimitive).
+function describeValue(value) {
+  switch (typeof value) {
+    case 'number':
+      return String(value);
+    case 'string':
+      return JSON.stringify(value.length > 40 ? `${value.slice(0, 40)}...` : value);
+    case 'bigint':
+      return `${value.toString()}n`;
+    case 'boolean':
+      return value ? 'true' : 'false';
+    case 'undefined':
+      return 'undefined';
+    case 'symbol':
+      return 'symbol';
+    case 'function':
+      return 'function';
+    default:
+      if (value === null) return 'null';
+      return Array.isArray(value) ? 'array' : 'object';
+  }
+}
+
 function isFiniteNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
@@ -77,7 +102,7 @@ function readAmount(value, field) {
         code: 'INVALID_NUMBER',
         field,
         message: `${field} must be a finite number`,
-        actual: String(value),
+        actual: describeValue(value),
       },
     };
   }
@@ -88,7 +113,7 @@ function readAmount(value, field) {
         code: 'INVALID_AMOUNT',
         field,
         message: `${field} must have at most 2 decimal places`,
-        actual: String(value),
+        actual: describeValue(value),
       },
     };
   }
@@ -120,12 +145,29 @@ function validateInvoiceTotals(lines, subtotal, taxRatePercent, tax, total) {
     faults.push({ code: 'EMPTY_LINES', field: 'lines', message: 'invoice has no lines' });
     lineSumUsable = false;
   } else {
-    lines.forEach((line, i) => {
+    // Plain index loop (not forEach/map) so holes in sparse arrays such as
+    // new Array(1) or [line, ,] are visited and reported, not skipped.
+    for (let i = 0; i < lines.length; i += 1) {
       const base = `lines[${i}]`;
-      if (line === null || typeof line !== 'object' || Array.isArray(line)) {
+      if (!Object.prototype.hasOwnProperty.call(lines, i)) {
+        faults.push({ code: 'INVALID_LINE', field: base, message: `${base} is missing (hole in sparse array)` });
+        lineSumUsable = false;
+        continue;
+      }
+      const raw = lines[i];
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
         faults.push({ code: 'INVALID_LINE', field: base, message: `${base} must be an object` });
         lineSumUsable = false;
-        return;
+        continue;
+      }
+      // Read each field once; a throwing getter or Proxy trap becomes a fault.
+      let line;
+      try {
+        line = { quantity: raw.quantity, unitPrice: raw.unitPrice, lineTotal: raw.lineTotal };
+      } catch (err) {
+        faults.push({ code: 'INVALID_LINE', field: base, message: `${base} fields could not be read` });
+        lineSumUsable = false;
+        continue;
       }
 
       let qtyDec = null;
@@ -134,14 +176,14 @@ function validateInvoiceTotals(lines, subtotal, taxRatePercent, tax, total) {
           code: 'INVALID_NUMBER',
           field: `${base}.quantity`,
           message: `${base}.quantity must be a finite number`,
-          actual: String(line.quantity),
+          actual: describeValue(line.quantity),
         });
       } else if (line.quantity < 0) {
         faults.push({
           code: 'NEGATIVE_QUANTITY',
           field: `${base}.quantity`,
           message: `${base}.quantity must not be negative`,
-          actual: String(line.quantity),
+          actual: describeValue(line.quantity),
         });
       } else {
         qtyDec = toDecimal(line.quantity);
@@ -153,14 +195,14 @@ function validateInvoiceTotals(lines, subtotal, taxRatePercent, tax, total) {
           code: 'INVALID_NUMBER',
           field: `${base}.unitPrice`,
           message: `${base}.unitPrice must be a finite number`,
-          actual: String(line.unitPrice),
+          actual: describeValue(line.unitPrice),
         });
       } else if (line.unitPrice < 0) {
         faults.push({
           code: 'NEGATIVE_UNIT_PRICE',
           field: `${base}.unitPrice`,
           message: `${base}.unitPrice must not be negative`,
-          actual: String(line.unitPrice),
+          actual: describeValue(line.unitPrice),
         });
       } else {
         priceDec = toDecimal(line.unitPrice);
@@ -182,7 +224,7 @@ function validateInvoiceTotals(lines, subtotal, taxRatePercent, tax, total) {
           );
         }
       }
-    });
+    }
   }
 
   // ---- Subtotal ----------------------------------------------------------
@@ -200,14 +242,14 @@ function validateInvoiceTotals(lines, subtotal, taxRatePercent, tax, total) {
       code: 'INVALID_NUMBER',
       field: 'taxRatePercent',
       message: 'taxRatePercent must be a finite number',
-      actual: String(taxRatePercent),
+      actual: describeValue(taxRatePercent),
     });
   } else if (taxRatePercent < 0) {
     faults.push({
       code: 'NEGATIVE_TAX_RATE',
       field: 'taxRatePercent',
       message: 'taxRatePercent must not be negative',
-      actual: String(taxRatePercent),
+      actual: describeValue(taxRatePercent),
     });
   } else {
     rateDec = toDecimal(taxRatePercent);

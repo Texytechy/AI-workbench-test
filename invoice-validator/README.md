@@ -41,7 +41,7 @@ Stated money amounts (line totals, subtotal, tax, total) must have at most 2 dec
 | --- | --- |
 | `EMPTY_LINES` | the line list is empty |
 | `INVALID_LINES` | `lines` is not an array |
-| `INVALID_LINE` | a line is not an object |
+| `INVALID_LINE` | a line is not an object, its fields cannot be read (throwing getter), or its position is a hole in a sparse array (`new Array(1)`, `[line, ,]`) |
 | `NEGATIVE_QUANTITY` | a line quantity is below zero |
 | `NEGATIVE_UNIT_PRICE` | a line unit price is below zero |
 | `NEGATIVE_TAX_RATE` | the tax rate is below zero |
@@ -54,6 +54,12 @@ Stated money amounts (line totals, subtotal, tax, total) must have at most 2 dec
 
 Mismatch faults carry `expected` and `actual` as 2-decimal strings.
 
+Every index `0 .. lines.length - 1` is checked, so holes in sparse arrays are reported, not skipped.
+For invalid inputs, `actual` is a safe description built without calling any user code: numbers as
+text, strings quoted (cut to 40 characters), and `null`, `undefined`, `object`, `array`, `function`,
+`symbol` or `<digits>n` for other types. Values such as `Object.create(null)` or objects with a
+throwing `toString` therefore give an `INVALID_NUMBER` fault instead of an exception.
+
 ## Tests
 
 ```sh
@@ -64,3 +70,4 @@ cd invoice-validator && node --test
 
 - Single tax rate per invoice; no currency handling, discounts or per-line tax.
 - Inputs must be JavaScript numbers; numeric strings are rejected as `INVALID_NUMBER`.
+- Very long sparse arrays are walked index by index (cost grows with `lines.length`).
