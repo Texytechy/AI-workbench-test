@@ -19,9 +19,11 @@ Run from this folder: `node --test` (allow 400 seconds in the workbench).
 Fast injected-clock cases check boundaries, replacement, cleanup, isolation and
 validation. Exactly one real-clock soak uses a 30000ms TTL without clock injection,
 sets a second key after 60 seconds and reads both keys 16 times over at least 150
-seconds. Each must be alive for exactly three reads. After the second set, deadlines
-are anchored to its actual setting time to avoid early boundary reads from timer
-jitter. Actual read offsets are emitted as diagnostics; missing values appear as
-null in the JSON arrays. Real waiting checks default-clock integration, but host
-suspension or heavy scheduling delay can fail this timing-sensitive acceptance
-check. It does not establish load performance or production readiness.
+seconds. Each must be alive for exactly three reads. Deadlines are anchored to a
+timestamp captured immediately after each key's set, so even a clock tick during
+set cannot schedule that key's expiry-boundary read too early. The second key's
+post-set anchor controls subsequent deadlines. Actual read offsets and the second
+set offset are emitted as diagnostics; missing values appear as null in JSON.
+Real waiting checks default-clock integration, but host suspension or heavy
+scheduling delay can fail this timing-sensitive acceptance check. It does not
+establish load performance or production readiness.

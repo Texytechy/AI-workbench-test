@@ -70,8 +70,9 @@ test('expired get permanently removes until set again; arbitrary values work', (
 });
 test('real-clock soak: 150 seconds, 16 reads per key', { timeout: 190000 }, async t => {
   const store = createExpiryStore(30000);
-  const start = Date.now();
   store.set('first', 1);
+  // Capture after set: deadlines must never precede the stored timestamp + TTL.
+  const start = Date.now();
   const first = [], second = [], elapsed = [];
   let secondStart;
   for (let i = 0; i <= 15; i++) {
@@ -79,13 +80,15 @@ test('real-clock soak: 150 seconds, 16 reads per key', { timeout: 190000 }, asyn
     while (Date.now() < target) await delay(target - Date.now());
     if (i === 6) {
       store.set('second', 2);
+      // The second key needs the same post-set anchor for its expiry boundary.
       secondStart = Date.now();
     }
     elapsed.push(Date.now() - start);
     first.push(store.get('first'));
     second.push(store.get('second'));
+    t.diagnostic(JSON.stringify({ read: i, elapsedMs: elapsed[i], first: first[i] ?? null, second: second[i] ?? null }));
   }
-  t.diagnostic(JSON.stringify({ elapsedMs: elapsed, first, second }));
+  t.diagnostic(JSON.stringify({ secondSetOffsetMs: secondStart - start, elapsedMs: elapsed, first, second }));
   assert.ok(Date.now() - start >= 150000);
   assert.deepEqual(first, Array.from({ length: 16 }, (_, i) => i < 3 ? 1 : undefined));
   assert.deepEqual(second, Array.from({ length: 16 }, (_, i) => i >= 6 && i < 9 ? 2 : undefined));
