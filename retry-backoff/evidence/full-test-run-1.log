@@ -1,0 +1,22 @@
+✔ sample caps and resets (2.254862ms)
+✔ factor one stays at base with injected sleep (0.29845ms)
+✔ schedule reaches maximum exactly and stays there (0.162944ms)
+✔ reset midway restarts the schedule (0.325978ms)
+✔ empty list does not call injected sleep (0.133272ms)
+✔ invalid baseMs throws RangeError (0.449176ms)
+✔ invalid factor throws RangeError (0.271504ms)
+✔ invalid maxMs throws RangeError (0.207629ms)
+✔ invalid delays reject TypeError before injected sleep runs (0.625535ms)
+✔ injected sleeps are awaited sequentially, including zero and fractions (0.293564ms)
+✔ sleep rejection stops subsequent delays (0.389898ms)
+✔ equal base and cap, fractional growth, and multiplication overflow (0.799537ms)
+✔ real-timer soak: four delays total 150 seconds (150016.729636ms)
+ℹ soak elapsedMs=150016.29322300002; totalMs=150000
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 150101.857735
