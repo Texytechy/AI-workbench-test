@@ -2,7 +2,7 @@
   "name": "texytechy-prototype",
   "version": "0.1.0",
   "private": true,
-  "description": "Local static prototype of the Texytechy website with a FICTIONAL Finance & Ops demo dashboard. No dependencies.",
+  "description": "Local static prototype: Texytechy AI Finance & Ops service page with two FICTIONAL demos (Example Services LLC) and video scripts. No dependencies.",
   "scripts": {
     "test": "node --test"
   }

@@ -3,24 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'; media-src 'none'">
   <meta name="robots" content="noindex, nofollow">
-  <title>AI Finance &amp; Ops Integration | Texytechy Ventures LLC (prototype)</title>
+  <title>AI Finance &amp; Ops service | Texytechy Ventures LLC (prototype)</title>
   <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
   <header class="site-header">
-    <div class="prototype-banner" role="note">Local prototype for internal review. Not a published website. Services described are proposed capabilities.</div>
+    <div class="prototype-banner" role="note">Local prototype for internal review. Not a published website. Services, prices and outcomes described are proposals; all demo data is FICTIONAL.</div>
     <div class="container">
       <a class="brand" href="index.html">Texy<span>techy</span></a>
       <nav class="site-nav" aria-label="Main">
         <ul>
           <li><a href="index.html">Home</a></li>
+          <li><a href="finance-ops.html" aria-current="page">AI Finance &amp; Ops service</a></li>
+          <li><a href="demo-reporting.html">Demo 1: Month-end reporting</a></li>
+          <li><a href="demo-ap.html">Demo 2: AP exceptions</a></li>
+          <li><a href="video.html">Demo video scripts</a></li>
           <li><a href="custom-software.html">Custom Software</a></li>
-          <li><a href="finance-ops.html" aria-current="page">AI Finance &amp; Ops Integration</a></li>
           <li><a href="how-we-work.html">How we work</a></li>
-          <li><a href="demo.html">Demo dashboard (fictional)</a></li>
           <li><a href="contact.html">Contact</a></li>
         </ul>
       </nav>
@@ -30,33 +32,180 @@
   <main id="main" tabindex="-1">
     <section class="hero" aria-labelledby="page-title">
       <div class="container">
-        <h1 id="page-title">AI Finance &amp; Ops Integration</h1>
-        <p class="lead">Connecting the bookkeeping, spreadsheets, payments, reporting and day-to-day workflows you already use, with AI layered in to help automate routine work and keep the numbers consistent.</p>
+        <p class="eyebrow">AI Finance &amp; Ops service for CFOs, CAS firms and job- or document-heavy small businesses</p>
+        <h1 id="page-title">Automate Complex Month-End Reporting &amp; Finance Workflows&mdash;Without Losing Human Control</h1>
+        <p class="lead">We propose to automate the repetitive parts of month-end reporting, AP and job-costing checks and contract review, while a named person on your team reviews and approves every output.</p>
+        <p class="cta-row">
+          <a class="button" id="cta-watch" href="video.html">Watch 2-Minute Demo</a>
+          <a class="button secondary" id="cta-audit" href="#start-audit">Start a USD 1,500 Audit</a>
+        </p>
+        <p class="cta-help" id="cta-help">The demo video has not been recorded yet: "Watch 2-Minute Demo" opens the timed demo scripts and links to the two live local demos. "Start a USD 1,500 Audit" goes to a booking placeholder on this page; nothing is booked, paid or sent.</p>
+        <p class="note">Proposed service offer for internal review. Prices, outcomes and time savings on this page and in the demos are illustrative proposals, not verified customer results.</p>
       </div>
     </section>
 
-    <section class="block" aria-labelledby="connect-title">
+    <section class="block" aria-labelledby="proof-title" id="proof">
       <div class="container">
-        <h2 id="connect-title">What we would connect</h2>
+        <h2 id="proof-title">Proof: two working demos with fictional data</h2>
+        <p>Both demos run locally in your browser with invented data for <strong>Example Services LLC (FICTIONAL)</strong>. There is no embedded or playable video on this site.</p>
+        <div class="proof-grid">
+          <article class="card proof" aria-labelledby="proof1-title">
+            <h3 id="proof1-title">Demo 1: Month-end management reporting</h3>
+            <div class="before-after">
+              <div>
+                <h4>Before (manual)</h4>
+                <ol class="flow before">
+                  <li>Export the P&amp;L and the budget workbook</li>
+                  <li>Copy and paste into a spreadsheet</li>
+                  <li>Calculate variances by hand</li>
+                  <li>Write commentary from scratch</li>
+                  <li>Rebuild charts and the close pack</li>
+                </ol>
+              </div>
+              <div>
+                <h4>After (proposed, human-approved)</h4>
+                <ol class="flow after">
+                  <li>Ingest the workbook export</li>
+                  <li>Normalize accounts to report lines</li>
+                  <li>Calculate variances deterministically</li>
+                  <li>AI drafts commentary; a person validates it</li>
+                  <li>Dashboard and close pack for sign-off</li>
+                </ol>
+              </div>
+            </div>
+            <p><a class="button" href="demo-reporting.html">Open Demo 1</a></p>
+          </article>
+          <article class="card proof" aria-labelledby="proof2-title">
+            <h3 id="proof2-title">Demo 2: AP and 3-way job-costing exception queue</h3>
+            <div class="before-after">
+              <div>
+                <h4>Before (manual)</h4>
+                <ol class="flow before">
+                  <li>Invoices arrive by email, upload and paper</li>
+                  <li>Re-key each line into accounting</li>
+                  <li>Check PO and receiving by eye</li>
+                  <li>Guess or chase job codes</li>
+                  <li>Duplicates slip through</li>
+                </ol>
+              </div>
+              <div>
+                <h4>After (proposed, human-approved)</h4>
+                <ol class="flow after">
+                  <li>Collect inbound invoices in one queue</li>
+                  <li>Extract fields (OCR in a real build)</li>
+                  <li>Match invoice, PO and receiving; check job codes</li>
+                  <li>A reviewer fixes the flagged exceptions</li>
+                  <li>Approve into draft bills; weekly report</li>
+                </ol>
+              </div>
+            </div>
+            <p><a class="button" href="demo-ap.html">Open Demo 2</a></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="block alt" aria-labelledby="workflows-title" id="workflows">
+      <div class="container">
+        <h2 id="workflows-title">Three workflows</h2>
         <ul class="cards">
-          <li class="card"><h3>Bookkeeping</h3><p>Your existing accounting records, kept as the reference point for the numbers.</p></li>
-          <li class="card"><h3>Spreadsheets</h3><p>The trackers and lists your team relies on, brought in line with the books instead of drifting apart.</p></li>
-          <li class="card"><h3>Payments</h3><p>Incoming and outgoing payments, matched against invoices and records.</p></li>
-          <li class="card"><h3>Reporting and workflows</h3><p>Dashboards, clear reports and the routine steps of day-to-day operations.</p></li>
+          <li class="card">
+            <h3>Management Reporting</h3>
+            <p>Actual-versus-budget reporting, variance analysis, draft commentary for a controller to validate, a dashboard and a monthly close pack. Shown in Demo 1.</p>
+          </li>
+          <li class="card">
+            <h3>Complex AP / Job-Costing</h3>
+            <p>Multi-line vendor invoices matched against purchase orders and receiving, job codes checked, duplicates blocked and exceptions routed to a reviewer before approval. Shown in Demo 2.</p>
+          </li>
+          <li class="card">
+            <h3>Contract / SOW Intelligence</h3>
+            <p>Key terms such as billing milestones, rates and renewal dates pulled from contracts and statements of work into a review queue that a person confirms. Described here only; there is no demo of it in this prototype.</p>
+          </li>
+        </ul>
+        <h3 id="ecosystem-title">Proposed integration targets (not connected)</h3>
+        <ul class="tags" aria-labelledby="ecosystem-title">
+          <li>QuickBooks Online (QBO)</li>
+          <li>Xero</li>
+          <li>SQL databases</li>
+          <li>Power BI</li>
+          <li>SharePoint</li>
+        </ul>
+        <p class="note">These are proposed integration targets only. None of them is connected to this prototype and no integration has been built or tested. Any connection would need the client's own access, approval and an agreed scope.</p>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="pricing-title" id="pricing">
+      <div class="container">
+        <h2 id="pricing-title">Transparent pricing (proposed)</h2>
+        <ul class="cards pricing">
+          <li class="card">
+            <h3>Audit</h3>
+            <p class="price">USD 1,500</p>
+            <p>One-time. Review of one workflow, your data sources and your approval steps, ending in a written fixed-scope build proposal.</p>
+          </li>
+          <li class="card">
+            <h3>Build</h3>
+            <p class="price">USD 6,000&ndash;15,000</p>
+            <p>One-time, depending on the agreed scope. Builds the agreed workflow with human review and approval steps.</p>
+          </li>
+          <li class="card">
+            <h3>Retainer</h3>
+            <p class="price">USD 1,250&ndash;2,500 per month</p>
+            <p>Ongoing changes and support for built workflows, with the scope agreed in writing.</p>
+          </li>
+        </ul>
+        <p class="note">Static proposed prices for internal review. There is no checkout, payment link or online payment on this site.</p>
+        <h3 id="exclusions-title">Not included</h3>
+        <ul aria-labelledby="exclusions-title">
+          <li>Additional integrations beyond those named in the agreed statement of work (SOW)</li>
+          <li>Historical cleanup or catch-up bookkeeping</li>
+          <li>Changes to the client's ERP or chart of accounts</li>
+          <li>Autonomous final posting: a person always approves before anything is posted</li>
+          <li>Non-English, on-site, or protected health information (PHI) work</li>
         </ul>
       </div>
     </section>
 
-    <section class="block alt" aria-labelledby="ai-title">
+    <section class="block alt" aria-labelledby="security-title" id="security">
       <div class="container">
-        <h2 id="ai-title">Where AI could help</h2>
-        <ul>
-          <li>Automating routine work such as matching payments to invoices and flagging exceptions for a person to review.</li>
-          <li>Keeping numbers consistent across bookkeeping, payments and spreadsheets.</li>
-          <li>Producing dashboards and plain-language reports.</li>
+        <h2 id="security-title">Security and FAQ</h2>
+        <h3>What happens when the AI is unsure?</h3>
+        <p>The proposed workflows never post on their own. When a value has low extraction confidence, does not match the purchase order or receiving record, is missing a job code, or looks like a duplicate, the item goes to a review queue. A person fixes or rejects it, and only clean items can be approved. Draft commentary is always labelled as a draft until a person validates it. The demos show this with simulated confidence values and fixed rules.</p>
+        <h3>Will my data be used to train AI models?</h3>
+        <p>The intent is to use only AI providers whose terms exclude training on client data. That depends on an approved provider and account configuration, which has not been set up for this prototype. The specific provider and terms would be confirmed in writing before any client data is processed.</p>
+        <h3>Do you hold security certifications?</h3>
+        <p>This prototype makes no claims of certifications, audits, compliance attestations, monitoring or guarantees.</p>
+        <h3>Are results promised?</h3>
+        <p>No. Outcome and time-saving figures in the demos are illustrative assumptions, not commitments or customer results.</p>
+        <h3 id="legal-title">Legal documents (draft placeholders)</h3>
+        <ul class="legal" aria-labelledby="legal-title">
+          <li><strong>Data Processing Agreement (DPA): DRAFT PLACEHOLDER.</strong> Not yet written or legally reviewed.</li>
+          <li><strong>Privacy notice: DRAFT PLACEHOLDER.</strong> Not yet written or legally reviewed.</li>
+          <li><strong>Terms of service: DRAFT PLACEHOLDER.</strong> Not yet written or legally reviewed.</li>
         </ul>
-        <p class="note">Proposed capability. Which systems can be connected, and how, depends on each business's existing tools and their access options. No results are promised here.</p>
-        <p><a class="button" href="demo.html">Open the clickable demo (fictional data)</a></p>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="audit-title" id="start-audit" tabindex="-1">
+      <div class="container">
+        <h2 id="audit-title">Start a USD 1,500 Audit (booking placeholder)</h2>
+        <p class="note" id="booking-placeholder">Booking is not available in this prototype. There is no calendar, form, payment or contact method, and nothing on this page is submitted or collected. The CEO will decide the booking method for a future version.</p>
+        <h3 id="questions-title">Five qualification questions for a future discovery call</h3>
+        <ol aria-labelledby="questions-title" class="questions">
+          <li>Which accounting and reporting tools do you use today (for example QBO, Xero, SQL, Power BI or SharePoint)?</li>
+          <li>About how many vendor invoices, jobs or entities do you handle each month?</li>
+          <li>How many days does your month-end close take, and who signs it off?</li>
+          <li>Which workflow costs you the most time: management reporting, AP and job-costing, or contract/SOW review?</li>
+          <li>Who on your team would review and approve the automated outputs?</li>
+        </ol>
+        <p>Shown for review only. No answers can be entered.</p>
+      </div>
+    </section>
+
+    <section class="block alt" aria-labelledby="company-title">
+      <div class="container">
+        <h2 id="company-title">About Texytechy</h2>
+        <p>Texytechy Ventures LLC is a Texas-registered technology company that also builds <a href="custom-software.html">custom software</a>. See <a href="how-we-work.html">how we work</a>.</p>
       </div>
     </section>
   </main>
@@ -64,7 +213,7 @@
   <footer class="site-footer">
     <div class="container">
       <p>Texytechy Ventures LLC &middot; Texas-registered technology company.</p>
-      <p>Prototype for internal review only. Nothing on this site submits data, and it has no analytics or trackers. The demo uses FICTIONAL data only.</p>
+      <p>Prototype for internal review only. Nothing on this site submits, stores or sends data, and it has no analytics or trackers. Demos use FICTIONAL data (Example Services LLC) and run only in your browser.</p>
     </div>
   </footer>
 </body>

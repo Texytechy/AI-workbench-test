@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'; media-src 'none'">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Demo 2: AP exception queue (FICTIONAL) | Texytechy Ventures LLC (prototype)</title>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script src="assets/ui.js"></script>
+  <script src="assets/ap.js"></script>
+  <script src="assets/ap-fixtures.js"></script>
+  <script src="assets/ap-ui.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="prototype-banner" role="note">Local prototype for internal review. Not a published website. Services, prices and outcomes described are proposals; all demo data is FICTIONAL.</div>
+    <div class="container">
+      <a class="brand" href="index.html">Texy<span>techy</span></a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="finance-ops.html">AI Finance &amp; Ops service</a></li>
+          <li><a href="demo-reporting.html">Demo 1: Month-end reporting</a></li>
+          <li><a href="demo-ap.html" aria-current="page">Demo 2: AP exceptions</a></li>
+          <li><a href="video.html">Demo video scripts</a></li>
+          <li><a href="custom-software.html">Custom Software</a></li>
+          <li><a href="how-we-work.html">How we work</a></li>
+          <li><a href="contact.html">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="container">
+      <h1>Demo 2: AP and 3-way job-costing exception queue <span class="tag-fictional">FICTIONAL</span></h1>
+
+      <div class="fictional-banner" role="note">
+        <strong>FICTIONAL DEMO DATA.</strong>
+        <p><span id="company-name">Example Services LLC (FICTIONAL)</span>: <span id="fixture-count">40</span> invented multi-line vendor invoices, purchase orders, receiving records and jobs. No real vendor or business is involved.</p>
+        <p>Inbound email, S3 uploads and scanned paper are SIMULATED, with no files, images or OCR. Nothing is written to QuickBooks Online or any other system, and nothing is saved or sent.</p>
+      </div>
+
+      <noscript><p class="note">This interactive demo needs JavaScript. The checks and safeguards are described below and in the README.</p></noscript>
+
+      <section aria-labelledby="real-title">
+        <h2 id="real-title">What is real and what is simulated</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="What is real and what is simulated in Demo 2">
+          <table>
+            <caption>Workflow stages in this demo</caption>
+            <thead><tr><th scope="col">Stage</th><th scope="col">In this demo</th><th scope="col">In a real build (proposed)</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Inbound</th><td>SIMULATED: each fixture is labelled email, S3 upload or scanned paper. Nothing is received.</td><td>A monitored inbox or upload folder agreed with the client.</td></tr>
+              <tr><th scope="row">Extraction</th><td>SIMULATED: fields come from the fixtures. Scanned or skewed pages are represented by invented confidence values; there is no OCR.</td><td>OCR or document extraction from an approved provider.</td></tr>
+              <tr><th scope="row">Validation</th><td>Real deterministic code: three-way match and job-cost checks.</td><td>Same rules, using the client's PO, receiving and job data.</td></tr>
+              <tr><th scope="row">Review and approval</th><td>Real local interaction in memory. Approval is blocked while exceptions are open; duplicates can never be approved.</td><td>Same safeguards, with named reviewers.</td></tr>
+              <tr><th scope="row">Draft bill</th><td>Local preview only. Never written to QuickBooks Online.</td><td>Draft bill in the client's accounting system, posted only after approval.</td></tr>
+              <tr><th scope="row">Monday report</th><td>Local preview only. Not sent.</td><td>Weekly report to agreed recipients.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="match-title">
+        <h2 id="match-title">What three-way matching compares</h2>
+        <ul class="cards">
+          <li class="card"><h3>Invoice</h3><p>What the vendor bills: items, quantities, unit prices, job codes and the stated total.</p></li>
+          <li class="card"><h3>Purchase order</h3><p>What was ordered: the agreed items, quantities, unit prices and the job each line belongs to.</p></li>
+          <li class="card"><h3>Receiving record</h3><p>What actually arrived, minus quantities already billed on approved invoices.</p></li>
+        </ul>
+        <p>Also checked: duplicate invoice numbers per vendor (ignoring case, spaces, punctuation and leading zeros), a PO that does not exist or belongs to another vendor, the stated total against the sum of the lines, missing, unknown or closed job codes, job codes that differ from the PO line, and low simulated extraction confidence on scanned inputs.</p>
+      </section>
+
+      <section aria-labelledby="queue-title">
+        <h2 id="queue-title">Exception queue</h2>
+        <ul class="metrics" id="ap-summary"></ul>
+        <div class="filters">
+          <div>
+            <label for="queue-filter">Show</label>
+            <select id="queue-filter">
+              <option value="all">All invoices</option>
+              <option value="review">Needs review</option>
+              <option value="ready">Ready to approve</option>
+              <option value="approved">Approved (local)</option>
+              <option value="rejected">Rejected duplicates</option>
+              <option value="on_hold">On hold</option>
+            </select>
+          </div>
+          <div class="cta-row">
+            <button type="button" class="button" id="approve-clean">Approve all invoices with no open exceptions</button>
+            <button type="button" class="button secondary" id="reset">Reset demo</button>
+          </div>
+        </div>
+        <p class="live-status" id="live-status" role="status" aria-live="polite"></p>
+        <div id="queue"></div>
+      </section>
+
+      <section aria-labelledby="detail-title" id="detail">
+        <h2 id="detail-title" tabindex="-1">Invoice review</h2>
+        <div id="detail-body"></div>
+      </section>
+
+      <section aria-labelledby="bills-title">
+        <h2 id="bills-title">Draft bills (local previews, never written to QBO)</h2>
+        <div id="bills"></div>
+      </section>
+
+      <section aria-labelledby="audit-title">
+        <h2 id="audit-title">Audit trail (in memory; cleared by Reset demo)</h2>
+        <div id="audit"></div>
+      </section>
+
+      <section aria-labelledby="report-title">
+        <h2 id="report-title">Monday AP report (preview, not sent)</h2>
+        <div id="report"></div>
+      </section>
+
+      <p><a class="button secondary" href="finance-ops.html">Back to the service page</a></p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Texytechy Ventures LLC &middot; Texas-registered technology company.</p>
+      <p>Prototype for internal review only. Nothing on this site submits, stores or sends data, and it has no analytics or trackers. Demos use FICTIONAL data (Example Services LLC) and run only in your browser.</p>
+    </div>
+  </footer>
+</body>
+</html>
