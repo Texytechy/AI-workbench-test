@@ -1,13 +1,10 @@
-Source commit: 66ac5e1860a66777f095062f5e7ab501a460bb9c
-Date (UTC): 2026-12-26T06:40:20Z
+Source commit: 0e97ae3bf5dfb426bd669e488e09d6a413f4cf57
+Date (UTC): 2026-12-26T07:07:40Z
 Node: v24.22.2 on Linux x86_64
-$ cd texytechy-prototype/browser-check && npm ci --ignore-scripts
-
-found 0 vulnerabilities
-$ node run-checks.js   (TEXY_CHROMIUM_PATH not set: no browser in the build sandbox)
+$ cd texytechy-prototype/browser-check && node run-checks.js   (TEXY_CHROMIUM_PATH not set: no browser in the build sandbox; npm ci not run because no browser exists to drive)
 UNAVAILABLE: browser checks were not run. TEXY_CHROMIUM_PATH is not set. Provide the path to an installed Chromium-family browser executable.
-Source commit: 66ac5e1860a66777f095062f5e7ab501a460bb9c
+Source commit: 0e97ae3bf5dfb426bd669e488e09d6a413f4cf57
 exit code: 3
 
-Result: browser checks NOT RUN on this source. No current screenshots, browser results or video exist.
-Also checked in the sandbox: no chromium, chromium-browser, google-chrome, google-chrome-stable, firefox or ffmpeg on PATH.
+Result: browser checks NOT RUN on this source. No screenshots, browser results, accessibility scan or video exist for it.
+Also checked in the sandbox: no chromium, chromium-browser, google-chrome, google-chrome-stable, microsoft-edge, firefox, ffmpeg, Xvfb on PATH; DISPLAY and WAYLAND_DISPLAY unset; no /dev/snd.
