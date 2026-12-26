@@ -1,0 +1,13 @@
+Source commit: 66ac5e1860a66777f095062f5e7ab501a460bb9c
+Date (UTC): 2026-12-26T06:40:20Z
+Node: v24.22.2 on Linux x86_64
+$ cd texytechy-prototype/browser-check && npm ci --ignore-scripts
+
+found 0 vulnerabilities
+$ node run-checks.js   (TEXY_CHROMIUM_PATH not set: no browser in the build sandbox)
+UNAVAILABLE: browser checks were not run. TEXY_CHROMIUM_PATH is not set. Provide the path to an installed Chromium-family browser executable.
+Source commit: 66ac5e1860a66777f095062f5e7ab501a460bb9c
+exit code: 3
+
+Result: browser checks NOT RUN on this source. No current screenshots, browser results or video exist.
+Also checked in the sandbox: no chromium, chromium-browser, google-chrome, google-chrome-stable, firefox or ffmpeg on PATH.

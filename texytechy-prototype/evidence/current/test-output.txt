@@ -1,0 +1,50 @@
+Source commit tested: 66ac5e1860a66777f095062f5e7ab501a460bb9c
+Working tree clean for texytechy-prototype/ (ignoring this evidence/current/ output): yes
+Date (UTC): 2026-12-26T06:40:29Z
+Node: v24.22.2 on Linux x86_64
+$ cd texytechy-prototype && node --test
+✔ demo data: hand-calculated statuses for every reference (2.459274ms)
+✔ demo data: hand-calculated summary totals (0.593704ms)
+✔ summary totals equal the sum of the raw source data (consistency) (0.327169ms)
+✔ filtered subsets partition the totals (status and month filters) (0.504726ms)
+✔ filterRecords: query, source, combined and no-match cases (0.560629ms)
+✔ months are sorted and unique (0.246112ms)
+✔ records are sorted by date then ref (0.61969ms)
+✔ reconcile rejects duplicates and malformed entries (1.217137ms)
+✔ empty input gives zero summary without dividing by zero (0.401448ms)
+✔ negative amounts (refunds) reconcile and format correctly (0.806942ms)
+✔ formatCents edge cases (0.418011ms)
+✔ every demo record is labelled fictional (1.040526ms)
+✔ missing refund gives a positive variance, not a negative one (0.332324ms)
+✔ refund present in only one source gives its full magnitude (0.264567ms)
+✔ missing invoice and missing offsetting refund do not cancel out (0.298786ms)
+✔ mixed-negative cases: every exception magnitude is nonnegative and totals add up (0.376605ms)
+✔ invalid calendar dates are rejected, real ones accepted (0.351029ms)
+✔ Payments view search matches payment descriptions and methods (0.495306ms)
+✔ cross-month records: source views use their own entry date, reconciliation uses the anchor (0.306563ms)
+✔ per-source month filters partition each source total exactly (0.285696ms)
+✔ references with spaces, quotes and special characters reconcile and filter (0.287343ms)
+✔ all six pages exist with lang, viewport, title and exactly one h1 (6.562256ms)
+✔ every page has the full nav, and marks only itself as current (0.841223ms)
+✔ all local links and assets resolve to existing files (0.858202ms)
+✔ no external URLs, trackers, network calls or storage in shipped files (1.740469ms)
+✔ no page contains a form, and every page blocks form submission and network via CSP (0.744035ms)
+✔ contact page is a safe placeholder without contact details (0.406529ms)
+✔ demo page is prominently labelled FICTIONAL and simulated (0.28582ms)
+✔ demo filters have labels and tabs have ARIA wiring (1.782243ms)
+✔ copy avoids unsupported claims (guarantees, testimonials, certifications, invented clients) (0.869746ms)
+✔ dashboard script builds DOM without innerHTML (no injection path) (0.428339ms)
+✔ pages ship no images or media (no brand assets were supplied); decorative-only content is not hidden content (0.603969ms)
+✔ all small interactive controls declare at least 44px targets (0.472026ms)
+✔ dashboard does not build CSS selectors from record references (0.258915ms)
+✔ demo explains how month and search filters apply per tab (0.131454ms)
+✔ optional browser tooling uses no substitute browser or ffmpeg binaries (1.279858ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 134.959669
+exit code: 0
