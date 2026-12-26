@@ -155,6 +155,7 @@
           </li>
         </ul>
         <p class="note">Static proposed prices for internal review. There is no checkout, payment link or online payment on this site.</p>
+        <p class="note" id="pricing-status">Proposed pricing only: these figures are not market-validated and are not approved commercial terms. R&amp;D judged this offer ladder reasonable from one secondary source; see the <a href="#ceo-review-research">LOCAL CEO REVIEW research notes</a> below.</p>
         <h3 id="exclusions-title">Not included</h3>
         <ul aria-labelledby="exclusions-title">
           <li>Additional integrations beyond those named in the agreed statement of work (SOW)</li>
@@ -199,6 +200,32 @@
           <li>Who on your team would review and approve the automated outputs?</li>
         </ol>
         <p>Shown for review only. No answers can be entered.</p>
+      </div>
+    </section>
+
+    <section class="block internal-notes" aria-labelledby="research-title" id="ceo-review-research">
+      <div class="container">
+        <p class="sim-label" id="research-boundary">INTERNAL: NOT CUSTOMER COPY. Everything above this section is proposed customer copy (draft). This section holds internal research notes and assumptions for the CEO's local review and must be removed before any customer-facing use.</p>
+        <h2 id="research-title">LOCAL CEO REVIEW: research notes and assumptions</h2>
+        <p>Source: R&amp;D report TEX-804 dated 26 Dec 2026 (comment f2e5d642-0658-4548-91bf-4e745ab2c2e8), accepted by the R&amp;D head from TEX-805. All sources were retrieved by R&amp;D on 26 Dec 2026. These are attributed research estimates, not promises, quotes or verified facts. Source addresses are plain text, not links; this prototype makes no outbound connections. Full source notes: <code>docs/research-notes.md</code>.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="R&amp;D research notes for local CEO review">
+          <table id="research-table">
+            <caption>R&amp;D findings (TEX-804), their status and their effect on this prototype</caption>
+            <thead><tr><th scope="col">Topic</th><th scope="col">What R&amp;D reports</th><th scope="col">Source (retrieved 26 Dec 2026)</th><th scope="col">Status and caveat</th><th scope="col">Effect on this prototype</th></tr></thead>
+            <tbody>
+              <tr id="research-ach"><th scope="row">1. Stripe ACH fees</th><td>0.8 percent per transaction, capped at USD 5 per transaction.</td><td>paycove.io (secondary source, not Stripe)</td><td>Attributed to R&amp;D and a secondary source. Must be checked against Stripe's official current pricing before any use.</td><td>None. There is no checkout, payment link or payment action on this site, and no figure here uses this fee.</td></tr>
+              <tr id="research-ocr"><th scope="row">2. Competitor OCR pricing</th><td>Entry tiers about USD 12&ndash;32 per month; multi-user tiers about USD 50&ndash;150+ per month.</td><td>g2.com (review aggregator)</td><td>Indicative only; depends on vendor and plan. Not universal competitor pricing and not verified primary-source quotes.</td><td>Demo 2 extraction stays SIMULATED (no OCR). No OCR provider or cost has been selected, and the proposed Texytechy prices are not derived from these figures.</td></tr>
+              <tr id="research-contractor"><th scope="row">3. Senior .NET/AWS contractor benchmark</th><td>Latest estimate USD 5,700&ndash;10,000+ per month. The roadmap budgets USD 4,500&ndash;5,500 per month, described as mid-level or part-time.</td><td>lemon.io</td><td>Unresolved discrepancy: earlier R&amp;D reports (TEX-796 and TEX-799) estimated USD 9,500&ndash;16,000+ per month from the same domain. The latest figure is pending a dated quote for a specific role and hours; it is not a settled fact.</td><td>No contractor cost or team size is stated in the customer copy.</td></tr>
+              <tr id="research-capacity"><th scope="row">4. Solo delivery capacity</th><td>Plan for 3&ndash;5 retainers alongside builds, rather than 10.</td><td>clearlyrated.ai</td><td>Unvalidated planning recommendation that depends on workload; not an established hard capacity ceiling. CEO approval of the financial-model adjustment is pending.</td><td>No capacity or client-count claim is made in the customer copy.</td></tr>
+              <tr id="research-ladder"><th scope="row">5. Offer ladder</th><td>Audit USD 1,500&ndash;2,500; Build USD 6,000&ndash;15,000; Retainer USD 1,250&ndash;2,500 per month judged reasonable.</td><td>binaryflow.co</td><td>Plausibility opinion from one source. The prices remain PROPOSED: not market-validated and not approved commercial terms.</td><td>The pricing section and video narration keep the proposed label; the USD 1,500 Audit CTA is a proposal awaiting CEO approval.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li>The fictional demo figures (Example Services LLC, Demo 1 variances, Demo 2 invoices and the illustrative time figures in the Monday report preview) were deliberately not changed to match these commercial estimates.</li>
+          <li>Research cost: the R&amp;D report states zero spend, but actual provider charges for the research are unknown and are not verified here.</li>
+          <li>Decisions pending for the CEO: approval of the offer ladder and its prices, the financial-model capacity adjustment, and whether to obtain a dated contractor quote and official payment-fee pricing.</li>
+        </ul>
       </div>
     </section>
 

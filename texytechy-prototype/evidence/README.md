@@ -2,7 +2,7 @@
 
 All data in this evidence is FICTIONAL demo data.
 
-## `current/`: checks executed for the TEX-797 revision (TEX-800 corrections)
+## `current/`: checks executed for the latest PR #28 source (TEX-806 research notes)
 
 * `current/test-output.txt`: output of `node --test` in `texytechy-prototype/`.
   The header names the exact source commit that was tested and the Node.js

@@ -1,7 +1,7 @@
 # Texytechy AI Finance & Ops service page + two FICTIONAL demos (local prototype)
 
 Local, static prototype for internal CEO review (TEX-797 revision of PR #28, for
-TEX-789 / TEX-788). It is **not** a published website. Do not deploy, host or
+TEX-789 / TEX-788; R&D research notes added in TEX-806). It is **not** a published website. Do not deploy, host or
 share it publicly without CEO approval.
 
 It follows the CEO roadmap (`Texytechy_Harmonized_AI_Finance_Roadmap.docx`,
@@ -12,6 +12,9 @@ sections 5.1-5.3, as summarised by the CTO in the TEX-797 brief):
 * `demo-ap.html`: Demo 2, AP and 3-way job-costing exception queue (5.1)
 * `video.html` and `docs/video-scripts.md`: timed video scripts and storyboards (5.2).
   **No video has been recorded.**
+* `finance-ops.html#ceo-review-research` and `docs/research-notes.md`: LOCAL CEO
+  REVIEW research notes and assumptions from R&D report TEX-804 (internal, not
+  customer copy; see below)
 * Company context kept from the earlier version: `index.html`,
   `custom-software.html`, `how-we-work.html`, `contact.html` (placeholder)
 
@@ -45,7 +48,7 @@ node --test
 ```
 
 Node.js 20 or newer (the recorded run used v24.22.2). Only the built-in test
-runner is used; no packages. 63 tests in 6 files:
+runner is used; no packages. 69 tests in 7 files:
 
 | File | What it checks |
 |---|---|
@@ -54,13 +57,16 @@ runner is used; no packages. 63 tests in 6 files:
 | `tests/video.test.js` (6) | Script timing (20 / 10 / 90-120 / 20 s, contiguous, 60 s teaser), every quoted UI label exists in the pages, honest NOT RECORDED status and missing resources, `docs/video-scripts.md` in sync |
 | `tests/site.test.js` (15) | Static checks on all 8 pages: navigation, links, CSP (`connect-src`, `form-action`, `frame-src`, `media-src` all `'none'`), no forms/inputs, no external URLs/network APIs/storage/third-party services/secrets, the exact hero headline and CTAs, pricing, exclusions, FAQ, draft legal placeholders, booking placeholder with five questions and nothing to enter, claim words only inside disclaimers, no media, 44px targets |
 | `tests/review-findings.test.js` (12) | Regressions for the TEX-800 review findings: duplicates stay reject-only after their originals are approved, no double counting in the Monday ROI figures, per-SKU quantity across split lines, malformed bracketed negatives, unique commentary ids, zero-revenue gross margin, invoice numbers longer than 15 digits |
+| `tests/research-notes.test.js` (6) | TEX-806: the LOCAL CEO REVIEW section exists after all customer copy and is labelled internal; each of the five R&D findings shows its figure, plain-text source, retrieval date and caveat; the contractor discrepancy (TEX-796/799 versus TEX-804) is kept; no links or URL schemes in the section; no verified-cost claim; the pricing note, Demo 2 extraction cell and video recording plan are qualified; `docs/research-notes.md` holds the full source addresses and pending decisions |
 | `tests/ui-smoke.test.js` (6) | Runs the real page scripts in `node:vm` against a small hand-written DOM stub and clicks through both demos and the video page, including the reject-only duplicate view, the draft-bill heading level and the zero-revenue margin. **Not a browser:** no rendering, CSS, layout or accessibility is checked |
 
 Mutation spot-checks: approval allowed despite open exceptions plus a broken
 cost-direction rule made 9 tests fail (TEX-797). Restoring the pre-fix
 `assets/ap.js`, `assets/reporting.js`, `assets/reporting-ui.js` or
 `assets/ap-ui.js` from `094d54f` makes 8, 6, 2 and 1 tests fail respectively
-(TEX-800 corrections). All changes were reverted.
+(TEX-800 corrections). For TEX-806, changing the contractor discrepancy text and
+turning one source into a link made 2 of the 6 research-notes tests fail. All
+changes were reverted.
 
 ## Browser checks (UNAVAILABLE for this version)
 
@@ -98,6 +104,7 @@ this version are **not verified**. The historical evidence in
 | 5.3 Booking + five qualification questions | `#start-audit` | Placeholder; nothing can be entered or sent |
 | 5.1 Demo 1: ingest, normalize, variance, draft, dashboard, close pack | `demo-reporting.html`, `assets/reporting.js`, `assets/reporting-data.js` | Ingest SIMULATED (embedded CSV); normalize and variance real deterministic code; commentary SIMULATED AI DRAFT (templates, no model) with human validation; dashboard is a local mock of the planned Power BI output; close pack preview and local CSV export |
 | 5.1 Demo 2: 30-50 invoices, 3-way match, job costing, reviewer fixes, approval, draft bill, Monday report | `demo-ap.html`, `assets/ap.js`, `assets/ap-fixtures.js` (40 invoices from `tools/generate-ap-fixtures.js`) | Inbound and extraction SIMULATED (no files, images or OCR; scanned or skewed inputs are invented confidence values); validation, review, approval safeguards, audit trail and reset real local code; draft bills and report are local previews, never written or sent |
+| R&D findings TEX-804 (pricing, capacity, contractor, OCR, ACH) | `finance-ops.html#ceo-review-research`, `#pricing-status`, `docs/research-notes.md`, Demo 2 extraction cell, video recording plan | Implemented as internal review notes with provenance and caveats; nothing validated or approved |
 | 5.2 Video scripts, teaser, recording plan | `assets/video-scripts.js` (source), `video.html`, `docs/video-scripts.md` | Scripts implemented; recording UNAVAILABLE (see below) |
 
 ### Demo 1 inputs and assumptions
@@ -164,6 +171,7 @@ assets/ap*.js                 Demo 2 fixtures (generated), logic and page script
 assets/video-*.js             video scripts (source) and page script
 tools/                        fixture generator, video-script exporter
 docs/video-scripts.md         generated from assets/video-scripts.js
+docs/research-notes.md        LOCAL CEO REVIEW research notes with full sources (TEX-804)
 tests/                        node --test suites
 browser-check/                optional checks (need an operator-provided browser)
 evidence/                     current test output + browser UNAVAILABLE record
@@ -171,6 +179,57 @@ evidence/                     current test output + browser UNAVAILABLE record
 
 Regenerate the generated files with `node tools/generate-ap-fixtures.js > assets/ap-fixtures.js`
 and `node tools/export-video-scripts.js > docs/video-scripts.md`; the tests fail if either is out of date.
+
+## LOCAL CEO REVIEW research notes (TEX-806, from R&D report TEX-804)
+
+The service page ends with an internal section, `#ceo-review-research`, headed
+"LOCAL CEO REVIEW: research notes and assumptions" and marked "INTERNAL: NOT
+CUSTOMER COPY". Everything above it is proposed customer copy. It lists, each
+with the R&D figure, the source domain as plain text (no link), the retrieval
+date 26 Dec 2026, the caveat and the effect on the prototype:
+
+1. Stripe ACH: 0.8 percent capped at USD 5 per transaction (secondary source
+   paycove.io); verify against official current pricing before any use. No
+   checkout or payment action exists.
+2. Competitor OCR: entry tiers USD 12-32/month, multi-user USD 50-150+/month
+   (g2.com); indicative and plan-dependent, not verified primary-source quotes.
+3. Senior .NET/AWS contractor: latest USD 5,700-10,000+/month (lemon.io) versus
+   the roadmap's USD 4,500-5,500 mid-level/part-time; earlier TEX-796/799
+   reports said USD 9,500-16,000+ from the same domain. Pending a dated,
+   role- and hours-specific quote.
+4. Solo capacity: plan for 3-5 retainers alongside builds rather than 10
+   (clearlyrated.ai); unvalidated, workload-dependent, not a hard ceiling. CEO
+   approval of the financial-model adjustment pending.
+5. Offer ladder judged plausible (binaryflow.co); prices stay PROPOSED, not
+   market-validated and not approved commercial terms.
+
+The pricing section, the Demo 2 "real build" extraction cell and the video
+recording plan now point to these notes. The fictional demo arithmetic was not
+changed. The R&D report states zero spend; actual provider charges are unknown
+and not verified. Full source addresses and the pending CEO decisions are in
+`docs/research-notes.md`. Engineering did no web research of its own.
+
+## CEO hand-over: run and test locally, step by step
+
+1. Install Git and Node.js 20 or newer. No other packages and no network access
+   are needed after cloning.
+2. `git clone https://github.com/Texytechy/AI-workbench-test.git`
+3. `cd AI-workbench-test`
+4. `git fetch origin pull/28/head` then `git checkout FETCH_HEAD`, and check that
+   `git rev-parse HEAD` prints the head commit named in the hand-over report.
+5. `cd texytechy-prototype`
+6. `node --test`: expect `tests 69`, `pass 69`, `fail 0`.
+7. Open `finance-ops.html` in a desktop browser (double-click it). Scroll to the
+   end for the LOCAL CEO REVIEW research notes, then use the navigation for
+   Demo 1, Demo 2 and the video scripts. In Demo 2, click "Reset demo" to start
+   over.
+8. Optional: `python3 -m http.server 8000 --bind 127.0.0.1` in the same folder
+   and open `http://127.0.0.1:8000/finance-ops.html`; stop with Ctrl+C.
+9. Optional browser checks (need an installed Chromium-family browser):
+   `cd browser-check && npm ci && TEXY_CHROMIUM_PATH=/path/to/chrome node run-checks.js`.
+   Exit code 3 means no browser was given.
+
+Steps 7-9 were not carried out by Engineering: the build sandbox has no browser.
 
 ## Review findings addressed (TEX-800, Staff review of `094d54f`)
 
@@ -202,5 +261,9 @@ and `node tools/export-video-scripts.js > docs/video-scripts.md`; the tests fail
 1. Approve the service-page wording, the pricing presentation and the exclusions?
 2. Which booking method and contact channel should replace the placeholders?
 3. Who drafts and reviews the DPA, privacy notice and terms?
-4. Can an operator provide a browser machine to run the checks, plus a recorder,
+4. Approve or change the proposed offer ladder (including the USD 1,500 audit
+   price in the CTA and the video narration), the 3-5 retainer capacity
+   adjustment, and whether to obtain a dated contractor quote and official
+   payment-fee pricing (see `docs/research-notes.md`).
+5. Can an operator provide a browser machine to run the checks, plus a recorder,
    microphone or narrator, and an editor, to record the two videos and the teaser?

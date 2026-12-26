@@ -374,3 +374,7 @@ a.on-dark:hover { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
+
+/* LOCAL CEO REVIEW research notes: internal, visibly separated from customer copy */
+.internal-notes { background: #fffbea; border-top: 4px dashed #b58a00; }
+.internal-notes code { font-size: 0.9em; }

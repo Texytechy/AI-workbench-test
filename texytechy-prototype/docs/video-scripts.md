@@ -12,6 +12,7 @@ All data shown is FICTIONAL (Example Services LLC). Nothing here may be uploaded
 - Large cursor (operating system accessibility setting, size about 2x) and browser zoom 125 percent so table text is readable on a phone.
 - Natural founder voice, recorded in a quiet room; one take per segment is fine. No music is needed.
 - Never show API keys, internal URLs, email, chat or file explorer windows. All data on screen is FICTIONAL (Example Services LLC).
+- The USD 1,500 audit price in the narration is a PROPOSED price, not market-validated and not approved commercial terms. Confirm it with the CEO before recording (see the LOCAL CEO REVIEW research notes on finance-ops.html).
 - Click "Reset demo" before every take. Keep the final files local; do not upload them to YouTube, Loom or any other service without CEO approval.
 
 ## Missing resources (assessed in the build sandbox)
