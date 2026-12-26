@@ -1,0 +1,11 @@
+{
+  "name": "texytechy-prototype-browser-check",
+  "private": true,
+  "description": "Optional local browser checks for the fictional prototype. Not needed to run the site. Needs an operator-provided Chromium-family browser via TEXY_CHROMIUM_PATH; downloads no browser or video binaries.",
+  "type": "commonjs",
+  "engines": { "node": ">=20" },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.66.1"
+  }
+}

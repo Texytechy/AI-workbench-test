@@ -1,0 +1,34 @@
+v24.22.2
+$ node --test
+✔ demo data: hand-calculated statuses for every reference (4.299896ms)
+✔ demo data: hand-calculated summary totals (0.493555ms)
+✔ summary totals equal the sum of the raw source data (consistency) (0.257517ms)
+✔ filtered subsets partition the totals (status and month filters) (0.355177ms)
+✔ filterRecords: query, source, combined and no-match cases (0.323832ms)
+✔ months are sorted and unique (0.153491ms)
+✔ records are sorted by date then ref (0.214024ms)
+✔ reconcile rejects duplicates and malformed entries (0.493724ms)
+✔ empty input gives zero summary without dividing by zero (0.209321ms)
+✔ negative amounts (refunds) reconcile and format correctly (0.589061ms)
+✔ formatCents edge cases (0.4148ms)
+✔ every demo record is labelled fictional (0.575666ms)
+✔ all six pages exist with lang, viewport, title and exactly one h1 (1.632503ms)
+✔ every page has the full nav, and marks only itself as current (2.198159ms)
+✔ all local links and assets resolve to existing files (1.459368ms)
+✔ no external URLs, trackers, network calls or storage in shipped files (2.668698ms)
+✔ no page contains a form, and every page blocks form submission and network via CSP (0.932505ms)
+✔ contact page is a safe placeholder without contact details (0.570203ms)
+✔ demo page is prominently labelled FICTIONAL and simulated (0.336323ms)
+✔ demo filters have labels and tabs have ARIA wiring (0.351473ms)
+✔ copy avoids unsupported claims (guarantees, testimonials, certifications, invented clients) (12.362313ms)
+✔ dashboard script builds DOM without innerHTML (no injection path) (0.616179ms)
+✔ images, if any, have alt text (0.339371ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 111.86486
+exit=0

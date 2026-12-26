@@ -1,0 +1,93 @@
+$ node run-checks.js
+PASS browser launched :: Chromium 158.0.8127.0
+PASS desktop index.html: h1 visible :: Custom software and AI-powered finance & operations for small businesses
+PASS desktop index.html: no horizontal page overflow :: overflow=0px
+PASS desktop index.html: all 6 nav links visible :: 6
+PASS desktop custom-software.html: h1 visible :: Custom Software
+PASS desktop custom-software.html: no horizontal page overflow :: overflow=0px
+PASS desktop custom-software.html: all 6 nav links visible :: 6
+PASS desktop finance-ops.html: h1 visible :: AI Finance & Ops Integration
+PASS desktop finance-ops.html: no horizontal page overflow :: overflow=0px
+PASS desktop finance-ops.html: all 6 nav links visible :: 6
+PASS desktop how-we-work.html: h1 visible :: How we work
+PASS desktop how-we-work.html: no horizontal page overflow :: overflow=0px
+PASS desktop how-we-work.html: all 6 nav links visible :: 6
+PASS desktop demo.html: h1 visible :: Finance & Ops demo dashboard FICTIONAL
+PASS desktop demo.html: no horizontal page overflow :: overflow=0px
+PASS desktop demo.html: all 6 nav links visible :: 6
+PASS desktop contact.html: h1 visible :: Contact (placeholder)
+PASS desktop contact.html: no horizontal page overflow :: overflow=0px
+PASS desktop contact.html: all 6 nav links visible :: 6
+PASS mobile index.html: h1 visible :: Custom software and AI-powered finance & operations for small businesses
+PASS mobile index.html: no horizontal page overflow :: overflow=0px
+PASS mobile index.html: all 6 nav links visible :: 6
+PASS mobile custom-software.html: h1 visible :: Custom Software
+PASS mobile custom-software.html: no horizontal page overflow :: overflow=0px
+PASS mobile custom-software.html: all 6 nav links visible :: 6
+PASS mobile finance-ops.html: h1 visible :: AI Finance & Ops Integration
+PASS mobile finance-ops.html: no horizontal page overflow :: overflow=0px
+PASS mobile finance-ops.html: all 6 nav links visible :: 6
+PASS mobile how-we-work.html: h1 visible :: How we work
+PASS mobile how-we-work.html: no horizontal page overflow :: overflow=0px
+PASS mobile how-we-work.html: all 6 nav links visible :: 6
+PASS mobile demo.html: h1 visible :: Finance & Ops demo dashboard FICTIONAL
+PASS mobile demo.html: no horizontal page overflow :: overflow=0px
+PASS mobile demo.html: all 6 nav links visible :: 6
+PASS mobile contact.html: h1 visible :: Contact (placeholder)
+PASS mobile contact.html: no horizontal page overflow :: overflow=0px
+PASS mobile contact.html: all 6 nav links visible :: 6
+PASS nav click "Custom Software" opens page marked current :: Custom Software
+PASS nav click "AI Finance & Ops Integration" opens page marked current :: AI Finance & Ops Integration
+PASS nav click "How we work" opens page marked current :: How we work
+PASS nav click "Demo dashboard (fictional)" opens page marked current :: Demo dashboard (fictional)
+PASS nav click "Contact" opens page marked current :: Contact
+PASS nav click "Home" opens page marked current :: Home
+PASS first Tab focuses skip link :: Skip to main content
+PASS skip link moves focus to main :: main
+PASS contact page has no form controls :: 0
+PASS FICTIONAL banner visible
+PASS metrics: ledger total $5,588.75 :: Ledger total (fictional)$5,588.75 | Payments total (fictional)$5,490.45 | Spreadsheet total (fictional)$5,613.75 | Matched records (fictional)8 of 13 | Exceptions to review (fictional)5 | Unreconciled variance (fictional)$208.30
+PASS metrics: payments total $5,490.45
+PASS metrics: spreadsheet total $5,613.75
+PASS metrics: 8 of 13 matched
+PASS metrics: 5 exceptions
+PASS metrics: unreconciled $208.30
+PASS every metric labelled fictional :: 6
+PASS reconciliation shows 13 rows
+PASS reconciliation footer totals match metrics :: Totals for shown records (13)$5,588.75$5,490.45$5,613.75$208.30Variance total counts exceptions only
+PASS status=missing filter shows 2 rows
+PASS missing filter footer variance $141.50 :: Totals for shown records (2)$99.00$42.50$99.00$141.50Variance total counts exceptions only
+PASS month=2026-11 shows 6 rows
+PASS search "inv-1004" shows 1 row
+PASS result count announced
+PASS no-match search shows empty message
+PASS detail dialog opens
+PASS detail title shows mismatch :: INV-1004: Amount mismatch (FICTIONAL)
+PASS detail shows $1.80 difference and three sources :: Example School D (fictional) · Event cookiesBookkeeping ledgerAmount: $159.75Date: 2026-10-14Event cookiesPaymentsAmount: $157.95Date: 2026-10-16Card paymentProcessing fee (fictional): $4.88Spreadshee
+PASS focus moves into dialog
+PASS mark reviewed is labelled simulated
+PASS Escape closes dialog
+PASS focus returns to the View button :: INV-1004
+PASS row shows reviewed (simulated)
+PASS missing record detail says not found :: Example Walk-in (fictional) · Card payment, no invoice foundBookkeeping ledgerNot found in this sourcePaymentsAmount: $42.50Date: 2026-11-22Card payment, no inv
+PASS ArrowRight selects Bookkeeping tab
+PASS Bookkeeping panel visible, others hidden
+PASS Bookkeeping footer total $5,588.75 over 12 entries
+PASS Payments footer total $5,490.45
+PASS End selects Spreadsheet; total $5,613.75
+PASS Home returns to Reconciliation tab
+PASS simulated re-run announces local-only result :: Simulated re-run finished: 13 fictional records checked in this browser, 5 exceptions. No systems were contacted.
+PASS mobile dashboard: no page-level horizontal overflow :: overflow=0px
+PASS axe index.html: no WCAG A/AA or best-practice violations :: []
+PASS axe custom-software.html: no WCAG A/AA or best-practice violations :: []
+PASS axe finance-ops.html: no WCAG A/AA or best-practice violations :: []
+PASS axe how-we-work.html: no WCAG A/AA or best-practice violations :: []
+PASS axe demo.html: no WCAG A/AA or best-practice violations :: []
+PASS axe contact.html: no WCAG A/AA or best-practice violations :: []
+PASS axe demo.html with dialog open: no WCAG A/AA violations :: []
+PASS no external network requests attempted :: []
+PASS no console errors or CSP violations :: []
+PASS no uncaught page errors :: []
+
+89 passed, 0 failed
+exit=0
