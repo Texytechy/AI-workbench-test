@@ -37,13 +37,18 @@
     return rows.filter(function (r) { return !(r.length === 1 && r[0].trim() === ''); });
   }
 
-  // "$1,234.56", "1234.5", "-12.00", "($35.00)", "$0" -> integer cents.
+  // "$1,234.56", "1234.5", "-12.00", "-$12.00", "($35.00)", "$0" -> integer cents.
+  // Brackets and a minus sign are two ways to write ONE negative: a minus
+  // inside brackets ("(-35.00)", "(-$35.00)", "($-35.00)") is malformed and
+  // rejected rather than read as a positive amount.
   function parseMoney(value) {
     if (typeof value !== 'string') { throw new TypeError('amount must be text'); }
     var s = value.trim();
     var negative = false;
-    if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1).trim(); }
-    if (s[0] === '-') { negative = !negative; s = s.slice(1).trim(); }
+    if (/^\(.*\)$/.test(s)) {
+      negative = true; s = s.slice(1, -1).trim();
+      if (s.indexOf('-') >= 0) { throw new Error('not a money amount: "' + value + '"'); }
+    } else if (s[0] === '-') { negative = true; s = s.slice(1).trim(); }
     if (s[0] === '$') { s = s.slice(1); }
     if (!/^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(s)) {
       throw new Error('not a money amount: "' + value + '"');
@@ -183,6 +188,15 @@
     return (neg ? '-' : '') + '$' + dollars + '.' + String(abs % 100).padStart(2, '0');
   }
 
+  // Gross margin is null when revenue is zero: show that it is unavailable
+  // instead of multiplying null into "0.0".
+  function formatMargin(m) {
+    if (m === null || m === undefined || !isFinite(m)) { return 'n/a (no revenue)'; }
+    var r = Math.round(m * 1000) / 10;
+    if (r === 0) { r = 0; }
+    return r.toFixed(1) + '%';
+  }
+
   function formatSignedMoney(cents) { return (cents > 0 ? '+' : '') + formatMoney(cents); }
 
   function formatPct(p) {
@@ -217,7 +231,14 @@
         text = l.line + ' (' + cat + ') was ' + formatSignedMoney(l.variance) + ' (' + formatPct(l.pct) + ') versus budget, ' +
           l.direction + '. Reviewer: add the business reason; this draft does not know it.';
       }
-      items.push({ id: 'line:' + l.line, line: l.line, text: text });
+      // The id includes the category: the same line name may exist under
+      // revenue and under costs, and each needs its own validation.
+      items.push({ id: 'line:' + l.category + ':' + l.line, line: l.line, text: text });
+    });
+    var seen = {};
+    items.forEach(function (i) {
+      if (seen[i.id]) { throw new Error('duplicate commentary id ' + i.id); }
+      seen[i.id] = true;
     });
     return items.map(function (i) { return { id: i.id, line: i.line, text: i.text, label: 'SIMULATED AI DRAFT', status: 'needs validation' }; });
   }
@@ -266,7 +287,7 @@
     parseCsv: parseCsv, parseMoney: parseMoney, ingest: ingest, normalize: normalize, variance: variance,
     isMaterial: isMaterial, analyze: analyze, runPipeline: runPipeline, draftCommentary: draftCommentary,
     commentaryStatus: commentaryStatus, closePack: closePack,
-    formatMoney: formatMoney, formatSignedMoney: formatSignedMoney, formatPct: formatPct
+    formatMoney: formatMoney, formatMargin: formatMargin, formatSignedMoney: formatSignedMoney, formatPct: formatPct
   };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
   else { root.TexyReporting = api; }

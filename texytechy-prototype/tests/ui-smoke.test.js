@@ -68,7 +68,9 @@ function makeDocument(html) {
   return doc;
 }
 
-function load(page) {
+// patch(ctx, src) runs after each page script, so a test can swap in
+// alternative FICTIONAL data before DOMContentLoaded.
+function load(page, patch) {
   const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
   const doc = makeDocument(html);
   const ctx = { document: doc, console, setTimeout: (fn) => fn(), Blob: class { constructor(parts) { this.text = parts.join(''); } },
@@ -77,6 +79,7 @@ function load(page) {
   vm.createContext(ctx);
   for (const m of html.matchAll(/<script src="([^"]+)"><\/script>/g)) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, m[1]), 'utf8'), ctx, { filename: m[1] });
+    if (patch) { patch(ctx, m[1]); }
   }
   (doc.listeners.DOMContentLoaded || []).forEach((fn) => fn());
   const $ = (id) => doc.getElementById(id);
@@ -160,6 +163,43 @@ test('Demo 2 page script: queue, blocked approval, three fixes, duplicate reject
   assert.equal(rows().length, 40);
   assert.match($('audit').textContent, /No reviewer actions yet/);
   assert.match($('live-status').textContent, /reset to the original 40 FICTIONAL invoices/);
+});
+
+test('Demo 1 page script: zero revenue shows gross margin as unavailable, never 0.0 or NaN', () => {
+  const { $ } = load('demo-reporting.html', (ctx, src) => {
+    if (src.endsWith('reporting-data.js')) {
+      ctx.TexyReportingData = Object.assign({}, ctx.TexyReportingData, {
+        csv: 'GL Account,Account Name,Actual,Budget\n6100,Office rent,"$9,800.00","$9,800.00"\n'
+      });
+    }
+  });
+  $('run-all').click();
+  assert.equal($('gross-margin').textContent, 'Gross margin: n/a (no revenue) actual versus n/a (no revenue) budget.');
+  assert.doesNotMatch($('body-dashboard').textContent, /NaN/);
+});
+
+test('Demo 1 page script: normal data shows a numeric gross margin', () => {
+  const { $ } = load('demo-reporting.html');
+  $('run-all').click();
+  assert.match($('gross-margin').textContent, /^Gross margin: \d+\.\d% actual versus \d+\.\d% budget\.$/);
+});
+
+test('Demo 2 page script: duplicate stays reject-only after its original is approved; bill heading is h3', () => {
+  const { $, buttons, byAttr } = load('demo-ap.html');
+  byAttr('aria-label', 'Review AP-002').click();
+  $('approve').click();
+  assert.match($('detail-title').textContent, /AP-002 \(Approved/);
+  const headings = [...$('detail-body').walk()].filter((n) => /^H\d$/.test(n.tagName)).map((n) => n.tagName);
+  assert.ok(!headings.includes('H4'), 'no h4 directly under the h2 detail title: ' + headings.join(','));
+  assert.ok(headings.includes('H3'));
+  byAttr('aria-label', 'Review AP-014').click();
+  assert.match($('detail-body').textContent, /Billed quantity exceeds quantity received/);
+  assert.match($('reject-only').textContent, /^Reject-only/);
+  assert.equal(buttons('Bill only the quantity received').length, 0, 'no quantity fix offered on a duplicate');
+  assert.equal(buttons('Reject as duplicate').length, 1);
+  assert.match($('detail-body').textContent, /Shown for information only/);
+  buttons('Reject as duplicate')[0].click();
+  assert.match($('report').textContent, /Overbilling avoided on approved draft bills \(price, quantity, removed lines\)\$0\.00/);
 });
 
 test('video page script renders the plan, three unavailable resources, two scripts and the teaser', () => {

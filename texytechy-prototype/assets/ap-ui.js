@@ -57,6 +57,11 @@
   }
 
   function actionControl(id, e, line) {
+    if (!e.actions.length) {
+      return [el('p', { className: 'sim-label', text: e.blockedByDuplicate
+        ? 'Shown for information only. This invoice is a duplicate, so the only allowed action is to reject it.'
+        : 'No fix is available for this exception in the demo.' })];
+    }
     return e.actions.map(function (action) {
       if (action === 'set_job') {
         var selId = 'job-' + id + '-' + e.key.replace(/[^A-Za-z0-9]/g, '-');
@@ -75,7 +80,7 @@
 
   function billPreview(bill) {
     return el('div', { className: 'bill' }, [
-      el('h4', { text: bill.billRef + ' (local draft-bill preview, FICTIONAL)' }),
+      el('h3', { text: bill.billRef + ' (local draft-bill preview, FICTIONAL)' }),
       el('p', { className: 'sim-label', text: bill.destination }),
       U.table(bill.billRef + ' lines', ['SKU', 'Description', 'Job', 'Qty', 'Unit price', 'Amount'],
         bill.lines.map(function (l) { return [l.sku, l.description, l.job, l.qty, money(l.unitPrice), money(l.amount)]; }),
@@ -110,6 +115,9 @@
     if (it.status === 'open') {
       var exs = A.exceptions(FX, state, selected);
       box.appendChild(el('h3', { text: exs.length ? exs.length + ' open exception(s)' : 'No open exceptions' }));
+      if (exs.some(function (e) { return e.code === 'DUPLICATE_INVOICE'; })) {
+        box.appendChild(el('p', { id: 'reject-only', className: 'check bad', text: 'Reject-only: this invoice duplicates an earlier one. It can never be approved and its other exceptions cannot be fixed.' }));
+      }
       if (exs.length) {
         box.appendChild(el('ul', { className: 'exceptions' }, exs.map(function (e) {
           var line = e.line === null ? null : it.lines[e.line];
@@ -153,7 +161,8 @@
       ['Exceptions raised', r.exceptionsRaised], ['Reviewer fixes logged', r.reviewerFixes], ['Approved as local draft bills', r.approved],
       ['Duplicates rejected', r.rejectedDuplicates], ['On hold', r.onHold], ['Still open', r.stillOpen],
       ['Value approved (draft bills)', money(r.approvedValue)], ['Duplicate value blocked', money(r.duplicateValueBlocked)],
-      ['Overbilling avoided by fixes (price, quantity, removed lines)', money(r.overbillingAvoided)],
+      ['Overbilling avoided on approved draft bills (price, quantity, removed lines)', money(r.overbillingAvoided)],
+      ['Fix value on invoices not yet approved (not counted above)', money(r.fixValuePendingApproval)],
       ['Illustrative manual effort', (r.illustrativeMinutesManual / 60).toFixed(1) + ' hours'], ['Illustrative assisted effort', (r.illustrativeMinutesAssisted / 60).toFixed(1) + ' hours']
     ], { numeric: [1], rowHeader: true }));
   }

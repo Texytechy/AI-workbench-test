@@ -200,12 +200,27 @@ async function main() {
       axeSummary[file] = res;
       check(`axe ${file}: no WCAG A/AA or best-practice violations`, res.length === 0, JSON.stringify(res));
     }
-    // Scan Demo 2 with an invoice open in the review panel too.
+    // Scan Demo 2 in several review states too, with the same tag set
+    // (including best-practice): a fixable invoice, a reject-only duplicate,
+    // an approved invoice with its draft-bill preview, and a rejected one.
+    const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
+    const scan = async (label) => {
+      await page.addScriptTag({ path: AXE });
+      const res = await page.evaluate(async (tags) => (await window.axe.run(document, { runOnly: { type: 'tag', values: tags } })).violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })), TAGS);
+      check(`axe demo-ap.html ${label}: no WCAG A/AA or best-practice violations`, res.length === 0, JSON.stringify(res));
+    };
     await page.goto(pageUrl('demo-ap.html'));
     await page.click('button[aria-label="Review AP-012"]');
-    await page.addScriptTag({ path: AXE });
-    const openRes = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })).violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })));
-    check('axe demo-ap.html with an invoice under review: no WCAG A/AA violations', openRes.length === 0, JSON.stringify(openRes));
+    await scan('with AP-012 under review');
+    await page.click('button[aria-label="Review AP-014"]');
+    await scan('with reject-only duplicate AP-014 under review');
+    await page.click('button[aria-label="Review AP-004"]');
+    await page.click('text=Bill at the PO price (request vendor credit)');
+    await page.click('#approve');
+    await scan('with approved AP-004 and its draft-bill preview');
+    await page.click('button[aria-label="Review AP-014"]');
+    await page.click('text=Reject as duplicate');
+    await scan('with rejected duplicate AP-014');
     await context.close();
   }
 

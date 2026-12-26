@@ -38,9 +38,11 @@
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
 
   // "INV-07014", "inv 7014" and "Inv.7014" all normalise to "INV-7014".
+  // Leading zeros are stripped as TEXT (never via Number), so identifiers longer
+  // than 15 digits keep every digit and do not collide.
   function normalizeInvoiceNumber(s) {
     return String(s).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)
-      .map(function (t) { return /^\d+$/.test(t) ? String(Number(t)) : t; }).join('-');
+      .map(function (t) { return /^\d+$/.test(t) ? t.replace(/^0+(?=\d)/, '') : t; }).join('-');
   }
 
   function index(fx) {
@@ -77,17 +79,26 @@
     return { key: code + ':' + (line === null ? '-' : line), code: code, line: line, title: CODES[code].title, message: message, actions: CODES[code].actions.slice() };
   }
 
+  // Quantity of `sku` on earlier, non-excluded lines of the same invoice.
+  function earlierQty(lines, upTo, sku) {
+    var q = 0;
+    for (var k = 0; k < upTo; k++) { if (!lines[k].excluded && lines[k].sku === sku) { q += lines[k].qty; } }
+    return q;
+  }
+
   // Core check of one invoice against its PO, receiving record and the job list.
   // `lines` is the reviewer's working copy; `overrides` marks exceptions a
   // reviewer explicitly accepted; `billed` is quantity already approved.
   function validate(fx, ix, invoice, lines, overrides, billed) {
     var out = [];
+    var duplicate = false;
     var order = ix.inv[invoice.id] ? ix.inv[invoice.id].order : fx.invoices.length;
     var norm = normalizeInvoiceNumber(invoice.invoiceNumber);
     for (var i = 0; i < order; i++) {
       var prev = fx.invoices[i];
       if (prev.vendorId === invoice.vendorId && normalizeInvoiceNumber(prev.invoiceNumber) === norm) {
         out.push(ex('DUPLICATE_INVOICE', null, 'Same vendor and invoice number as ' + prev.id + ' (' + prev.invoiceNumber + ').'));
+        duplicate = true;
         break;
       }
     }
@@ -115,10 +126,14 @@
         if (l.unitPrice !== pl.unitPrice) {
           out.push(ex('PRICE_MISMATCH', n, l.sku + ': invoice ' + money(l.unitPrice) + ' per unit, PO ' + money(pl.unitPrice) + '.'));
         }
+        // Quantities accumulate per SKU across this invoice's lines, so a
+        // split line cannot bill the received quantity twice.
         var received = (ix.rec[po.po] || {})[l.sku] || 0;
-        var available = received - ((billed || {})[po.po + '|' + l.sku] || 0);
+        var earlier = earlierQty(lines, n, l.sku);
+        var available = received - ((billed || {})[po.po + '|' + l.sku] || 0) - earlier;
         if (l.qty > available) {
-          out.push(ex('QTY_OVER_RECEIVED', n, l.sku + ': billed ' + l.qty + ', received and not yet billed ' + available + '.'));
+          out.push(ex('QTY_OVER_RECEIVED', n, l.sku + ': billed ' + l.qty + ', received and not yet billed ' + Math.max(0, available) +
+            (earlier ? ' after ' + earlier + ' on earlier lines of this invoice' : '') + '.'));
         }
       }
       var job = ix.jobs[l.job];
@@ -132,7 +147,15 @@
         out.push(ex('JOB_CODE_PO_MISMATCH', n, l.sku + ': invoice job ' + l.job + ', PO line job ' + pl.job + '.'));
       }
     });
-    return out.filter(function (e) { return !(overrides && overrides[e.key]); });
+    out = out.filter(function (e) { return !(overrides && overrides[e.key]); });
+    // A duplicate is reject-only: every other exception is shown for
+    // information but offers no fix, so nothing can be "repaired" on it.
+    if (duplicate) {
+      out.forEach(function (e) {
+        if (e.code !== 'DUPLICATE_INVOICE') { e.actions = []; e.blockedByDuplicate = true; }
+      });
+    }
+    return out;
   }
 
   function money(c) {
@@ -190,6 +213,10 @@
     if (it.status !== 'open') { throw new Error(id + ' is ' + it.status + '; it cannot be changed'); }
     var e = exceptions(fx, next, id).filter(function (x) { return x.key === key; })[0];
     if (!e) { throw new Error('no open exception ' + key + ' on ' + id); }
+    var open = exceptions(fx, next, id);
+    if (action !== 'reject_duplicate' && open.some(function (x) { return x.code === 'DUPLICATE_INVOICE'; })) {
+      throw new Error(id + ' is a duplicate invoice: reject_duplicate is the only allowed action');
+    }
     if (e.actions.indexOf(action) < 0) { throw new Error('action ' + action + ' does not resolve ' + e.code); }
     var ix = index(fx);
     var inv = ix.inv[id].invoice;
@@ -212,9 +239,9 @@
         detail = line.sku + ': invoice price ' + money(line.unitPrice) + ' accepted (approved change order, simulated).'; break;
       case 'bill_received_qty': {
         var received = (ix.rec[inv.po] || {})[line.sku] || 0;
-        var available = Math.max(0, received - (billedSoFar(next, id)[inv.po + '|' + line.sku] || 0));
+        var available = Math.max(0, received - (billedSoFar(next, id)[inv.po + '|' + line.sku] || 0) - earlierQty(it.lines, e.line, line.sku));
         value = (line.qty - available) * line.unitPrice;
-        detail = line.sku + ': quantity ' + line.qty + ' -> ' + available + ' (received, not yet billed).';
+        detail = line.sku + ': quantity ' + line.qty + ' -> ' + available + ' (received, not yet billed, net of earlier lines on this invoice).';
         line.qty = available;
         if (available === 0) { line.excluded = true; }
         break;
@@ -292,9 +319,15 @@
     var ids = fx.invoices.map(function (i) { return i.id; });
     var st = function (s) { return ids.filter(function (id) { return state.items[id].status === s; }).length; };
     var withEx = ids.filter(function (id) { return state.items[id].initialExceptions.length > 0; }).length;
-    var sumAudit = function (actions) {
-      return state.audit.filter(function (a) { return actions.indexOf(a.action) >= 0; }).reduce(function (s, a) { return s + a.valueCents; }, 0);
+    // Value from fixes counts only for invoices in the given statuses, so a
+    // rejected duplicate or a held invoice never adds to overbilling avoided
+    // and no invoice is counted in two ROI figures.
+    var sumAudit = function (actions, statuses) {
+      return state.audit.filter(function (a) {
+        return actions.indexOf(a.action) >= 0 && statuses.indexOf(state.items[a.invoiceId].status) >= 0;
+      }).reduce(function (s, a) { return s + a.valueCents; }, 0);
     };
+    var FIXES = ['use_po_price', 'bill_received_qty', 'remove_line'];
     var fixes = state.audit.filter(function (a) { return a.action !== 'approve'; }).length;
     var manual = ids.length * assumptions.manualMinutesPerInvoice;
     var assisted = (ids.length - withEx) * assumptions.assistedMinutesClean + withEx * assumptions.assistedMinutesException;
@@ -310,8 +343,9 @@
       onHold: st('on_hold'),
       stillOpen: st('open'),
       approvedValue: state.bills.reduce(function (s, b) { return s + b.total; }, 0),
-      duplicateValueBlocked: sumAudit(['reject_duplicate']),
-      overbillingAvoided: sumAudit(['use_po_price', 'bill_received_qty', 'remove_line']),
+      duplicateValueBlocked: sumAudit(['reject_duplicate'], ['rejected']),
+      overbillingAvoided: sumAudit(FIXES, ['approved']),
+      fixValuePendingApproval: sumAudit(FIXES, ['open']),
       illustrativeMinutesManual: manual,
       illustrativeMinutesAssisted: assisted,
       assumptions: assumptions,

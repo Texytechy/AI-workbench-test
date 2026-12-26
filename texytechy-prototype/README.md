@@ -45,7 +45,7 @@ node --test
 ```
 
 Node.js 20 or newer (the recorded run used v24.22.2). Only the built-in test
-runner is used; no packages. 48 tests in 5 files:
+runner is used; no packages. 63 tests in 6 files:
 
 | File | What it checks |
 |---|---|
@@ -53,16 +53,22 @@ runner is used; no packages. 48 tests in 5 files:
 | `tests/ap.test.js` (13) | Demo 2: fixtures equal the generator output, the validator finds exactly the designed defects on all 40 invoices, the three-way view, approval blocked while exceptions are open, three different reviewer fixes, duplicates never approvable, held/rejected invoices locked, immutable state and reset, the Monday report figures |
 | `tests/video.test.js` (6) | Script timing (20 / 10 / 90-120 / 20 s, contiguous, 60 s teaser), every quoted UI label exists in the pages, honest NOT RECORDED status and missing resources, `docs/video-scripts.md` in sync |
 | `tests/site.test.js` (15) | Static checks on all 8 pages: navigation, links, CSP (`connect-src`, `form-action`, `frame-src`, `media-src` all `'none'`), no forms/inputs, no external URLs/network APIs/storage/third-party services/secrets, the exact hero headline and CTAs, pricing, exclusions, FAQ, draft legal placeholders, booking placeholder with five questions and nothing to enter, claim words only inside disclaimers, no media, 44px targets |
-| `tests/ui-smoke.test.js` (3) | Runs the real page scripts in `node:vm` against a small hand-written DOM stub and clicks through both demos and the video page. **Not a browser:** no rendering, CSS, layout or accessibility is checked |
+| `tests/review-findings.test.js` (12) | Regressions for the TEX-800 review findings: duplicates stay reject-only after their originals are approved, no double counting in the Monday ROI figures, per-SKU quantity across split lines, malformed bracketed negatives, unique commentary ids, zero-revenue gross margin, invoice numbers longer than 15 digits |
+| `tests/ui-smoke.test.js` (6) | Runs the real page scripts in `node:vm` against a small hand-written DOM stub and clicks through both demos and the video page, including the reject-only duplicate view, the draft-bill heading level and the zero-revenue margin. **Not a browser:** no rendering, CSS, layout or accessibility is checked |
 
-A mutation spot-check (approval allowed despite open exceptions, plus a broken
-cost-direction rule) made 9 tests fail; both changes were reverted.
+Mutation spot-checks: approval allowed despite open exceptions plus a broken
+cost-direction rule made 9 tests fail (TEX-797). Restoring the pre-fix
+`assets/ap.js`, `assets/reporting.js`, `assets/reporting-ui.js` or
+`assets/ap-ui.js` from `094d54f` makes 8, 6, 2 and 1 tests fail respectively
+(TEX-800 corrections). All changes were reverted.
 
 ## Browser checks (UNAVAILABLE for this version)
 
 `browser-check/` holds optional Playwright checks, updated for the 8 new pages:
 desktop and mobile layout, navigation, the CTAs, both demo flows, the local CSV
-download and an axe-core scan. They need an **operator-provided Chromium-family
+download and an axe-core scan (WCAG 2.0/2.1 A and AA plus best-practice) of
+every page and of Demo 2 in four review states: AP-012 open, duplicate AP-014
+open, AP-004 approved with its draft bill, and AP-014 rejected. They need an **operator-provided Chromium-family
 browser**; the tooling downloads no browser or video binaries.
 
 ```
@@ -108,18 +114,25 @@ net operating income $85,009.08 against $85,000.00.
 ### Demo 2 checks
 
 The three-way match compares the invoice with the PO (items, unit prices, job
-per line) and with the receiving record (received quantity minus quantity
-already on approved draft bills). The other checks are:
+per line) and with the receiving record. Quantity is checked per PO and SKU:
+received quantity, minus quantity already on approved draft bills, minus
+quantity of the same SKU on earlier lines of the same invoice, so a split line
+cannot bill a receipt twice. "Bill only the quantity received" never goes
+above that remainder. The other checks are:
 
-* duplicate invoice number per vendor, ignoring case, punctuation and leading zeros
+* duplicate invoice number per vendor, ignoring case, punctuation and leading zeros (stripped as text, so long numbers keep every digit)
 * missing PO, or a PO that belongs to another vendor
 * line not on the PO
 * stated total against the line sum
 * missing, unknown or closed job code, and a job code that differs from the PO line
 * simulated extraction confidence below 0.85
 
-Approval is refused while any exception is open, and a duplicate can only be
-rejected. Every fix and approval is logged with a sequence number. Reset
+Approval is refused while any exception is open. A duplicate is reject-only in
+the logic and on the page: its other exceptions are shown for information with
+no fix offered, and every other action is refused. In the Monday report,
+"overbilling avoided" counts fixes on approved invoices only; fixes on invoices
+still open are shown separately, and rejected or held invoices never add to it,
+so no invoice value is counted twice. Every fix and approval is logged with a sequence number. Reset
 restores the original state. Time figures in the Monday report are illustrative
 assumptions (12 minutes per invoice manual; 2 minutes clean or 8 minutes with an
 exception assisted), not measurements.
@@ -158,6 +171,18 @@ evidence/                     current test output + browser UNAVAILABLE record
 
 Regenerate the generated files with `node tools/generate-ap-fixtures.js > assets/ap-fixtures.js`
 and `node tools/export-video-scripts.js > docs/video-scripts.md`; the tests fail if either is out of date.
+
+## Review findings addressed (TEX-800, Staff review of `094d54f`)
+
+| # | Finding | Change |
+|---|---|---|
+| 1 | Duplicates became fixable after their originals were approved; overbilling and duplicate value were double counted | Reject-only enforced in `resolve()` and in the page whenever a duplicate is open; overbilling avoided counts approved invoices only |
+| 2 | Split lines of one SKU could each bill the full received quantity | Per-SKU accumulation in validation and in "Bill only the quantity received" |
+| 3 | `(-$35.00)` parsed as +35.00 | A minus sign inside brackets is rejected, with or without `$` |
+| 4 | Draft-bill heading was an `h4` under the `h2` detail title; second axe scan was narrow | Now `h3`; the browser script scans four Demo 2 states with best-practice included. **Not executed:** no approved browser |
+| 5 | Commentary ids collided across categories; zero revenue showed a numeric margin | Ids include the category and are checked unique; margin shows "n/a (no revenue)" |
+| 6 | Invoice numbers over 15 digits collided | Leading zeros stripped as text, not through `Number` |
+| 7 | PR title and body describe the superseded bakery demo | `texy-gh` has no PR-edit command; a corrective PR comment states the current content. Unused tab CSS removed |
 
 ## Limitations
 

@@ -95,7 +95,7 @@
         ]);
       })));
       var gm = t.grossMargin;
-      box.appendChild(el('p', { text: 'Gross margin: ' + (gm.actual * 100).toFixed(1) + ' percent actual versus ' + (gm.budget * 100).toFixed(1) + ' percent budget.' }));
+      box.appendChild(el('p', { id: 'gross-margin', text: 'Gross margin: ' + R.formatMargin(gm.actual) + ' actual versus ' + R.formatMargin(gm.budget) + ' budget.' }));
       var lines = result.analysis.lines.slice().sort(function (x, y) { return Math.abs(y.variance) - Math.abs(x.variance); }).slice(0, 6);
       var max = Math.max.apply(null, lines.map(function (l) { return Math.abs(l.variance); })) || 1;
       box.appendChild(el('h3', { text: 'Largest variances' }));

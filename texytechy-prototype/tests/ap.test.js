@@ -106,7 +106,7 @@ test('duplicates can never be approved, only rejected; rejected invoices stay cl
     assert.equal(c.ok, false);
     assert.ok(c.reasons.includes('Duplicates can never be approved.'), id);
     assert.deepEqual(c.exceptions[0].actions, ['reject_duplicate']);
-    assert.throws(() => A.resolve(FX, s, id, 'DUPLICATE_INVOICE:-', 'use_line_sum'), /does not resolve/);
+    assert.throws(() => A.resolve(FX, s, id, 'DUPLICATE_INVOICE:-', 'use_line_sum'), /reject_duplicate is the only allowed action/);
   }
   s = A.resolve(FX, s, 'AP-014', 'DUPLICATE_INVOICE:-', 'reject_duplicate');
   assert.equal(s.items['AP-014'].status, 'rejected');
