@@ -48,7 +48,7 @@ node --test
 ```
 
 Node.js 20 or newer (the recorded run used v24.22.2). Only the built-in test
-runner is used; no packages. 69 tests in 7 files:
+runner is used; no packages. 76 tests in 8 files:
 
 | File | What it checks |
 |---|---|
@@ -57,7 +57,8 @@ runner is used; no packages. 69 tests in 7 files:
 | `tests/video.test.js` (6) | Script timing (20 / 10 / 90-120 / 20 s, contiguous, 60 s teaser), every quoted UI label exists in the pages, honest NOT RECORDED status and missing resources, `docs/video-scripts.md` in sync |
 | `tests/site.test.js` (15) | Static checks on all 8 pages: navigation, links, CSP (`connect-src`, `form-action`, `frame-src`, `media-src` all `'none'`), no forms/inputs, no external URLs/network APIs/storage/third-party services/secrets, the exact hero headline and CTAs, pricing, exclusions, FAQ, draft legal placeholders, booking placeholder with five questions and nothing to enter, claim words only inside disclaimers, no media, 44px targets |
 | `tests/review-findings.test.js` (12) | Regressions for the TEX-800 review findings: duplicates stay reject-only after their originals are approved, no double counting in the Monday ROI figures, per-SKU quantity across split lines, malformed bracketed negatives, unique commentary ids, zero-revenue gross margin, invoice numbers longer than 15 digits |
-| `tests/research-notes.test.js` (6) | TEX-806: the LOCAL CEO REVIEW section exists after all customer copy and is labelled internal; each of the five R&D findings shows its figure, plain-text source, retrieval date and caveat; the contractor discrepancy (TEX-796/799 versus TEX-804) is kept; no links or URL schemes in the section; no verified-cost claim; the pricing note, Demo 2 extraction cell and video recording plan are qualified; `docs/research-notes.md` holds the full source addresses and pending decisions |
+| `tests/research-notes.test.js` (9) | TEX-806/TEX-807: the LOCAL CEO REVIEW section is labelled internal and is the last section inside `<main>` (every customer-copy section, including About, comes before it and nothing follows it); each of the five R&D findings shows its figure, plain-text source, retrieval date and caveat; the contractor discrepancy (TEX-796/799 versus TEX-804) is kept; no links or URL schemes in the section; no verified-cost claim; the pricing note, Demo 2 extraction cell and video recording plan are qualified; `docs/research-notes.md` holds the full source addresses only as inert code text (a checked helper rejects bare, auto-linkable URLs) and the pending decisions |
+| `tests/csv-escaping.test.js` (4) | TEX-807: the close-pack CSV writer quotes CR as well as LF, CRLF, commas and quotes; values with embedded CR, LF and CRLF round-trip through `parseCsv` as one cell, alone, in a row and inside the close pack |
 | `tests/ui-smoke.test.js` (6) | Runs the real page scripts in `node:vm` against a small hand-written DOM stub and clicks through both demos and the video page, including the reject-only duplicate view, the draft-bill heading level and the zero-revenue margin. **Not a browser:** no rendering, CSS, layout or accessibility is checked |
 
 Mutation spot-checks: approval allowed despite open exceptions plus a broken
@@ -65,8 +66,10 @@ cost-direction rule made 9 tests fail (TEX-797). Restoring the pre-fix
 `assets/ap.js`, `assets/reporting.js`, `assets/reporting-ui.js` or
 `assets/ap-ui.js` from `094d54f` makes 8, 6, 2 and 1 tests fail respectively
 (TEX-800 corrections). For TEX-806, changing the contractor discrepancy text and
-turning one source into a link made 2 of the 6 research-notes tests fail. All
-changes were reverted.
+turning one source into a link made 2 of the 6 research-notes tests fail. For
+TEX-807, restoring the `d363458` versions made new tests fail: the old
+`finance-ops.html` section order 2, the old `docs/research-notes.md` (bare URLs)
+1, and the old `csvCell` without CR 4. All changes were reverted.
 
 ## Browser checks (UNAVAILABLE for this version)
 
@@ -182,7 +185,8 @@ and `node tools/export-video-scripts.js > docs/video-scripts.md`; the tests fail
 
 ## LOCAL CEO REVIEW research notes (TEX-806, from R&D report TEX-804)
 
-The service page ends with an internal section, `#ceo-review-research`, headed
+The service page ends with an internal section, `#ceo-review-research` (the
+last section inside `<main>`, after the About section), headed
 "LOCAL CEO REVIEW: research notes and assumptions" and marked "INTERNAL: NOT
 CUSTOMER COPY". Everything above it is proposed customer copy. It lists, each
 with the R&D figure, the source domain as plain text (no link), the retrieval
@@ -207,7 +211,8 @@ The pricing section, the Demo 2 "real build" extraction cell and the video
 recording plan now point to these notes. The fictional demo arithmetic was not
 changed. The R&D report states zero spend; actual provider charges are unknown
 and not verified. Full source addresses and the pending CEO decisions are in
-`docs/research-notes.md`. Engineering did no web research of its own.
+`docs/research-notes.md`, written as code text in backticks so GitHub does
+not turn them into links. Engineering did no web research of its own.
 
 ## CEO hand-over: run and test locally, step by step
 
@@ -218,7 +223,7 @@ and not verified. Full source addresses and the pending CEO decisions are in
 4. `git fetch origin pull/28/head` then `git checkout FETCH_HEAD`, and check that
    `git rev-parse HEAD` prints the head commit named in the hand-over report.
 5. `cd texytechy-prototype`
-6. `node --test`: expect `tests 69`, `pass 69`, `fail 0`.
+6. `node --test`: expect `tests 76`, `pass 76`, `fail 0`.
 7. Open `finance-ops.html` in a desktop browser (double-click it). Scroll to the
    end for the LOCAL CEO REVIEW research notes, then use the navigation for
    Demo 1, Demo 2 and the video scripts. In Demo 2, click "Reset demo" to start
@@ -242,6 +247,14 @@ Steps 7-9 were not carried out by Engineering: the build sandbox has no browser.
 | 5 | Commentary ids collided across categories; zero revenue showed a numeric margin | Ids include the category and are checked unique; margin shows "n/a (no revenue)" |
 | 6 | Invoice numbers over 15 digits collided | Leading zeros stripped as text, not through `Number` |
 | 7 | PR title and body describe the superseded bakery demo | `texy-gh` has no PR-edit command; a corrective PR comment states the current content. Unused tab CSS removed |
+
+## Review findings addressed (TEX-807, Staff review of `d363458`)
+
+| # | Finding | Change |
+|---|---|---|
+| 1 | The internal research section came before the customer-copy About section | Moved to be the last section in `<main>`; a test checks that nothing follows it, and the booking-placeholder test in `tests/site.test.js` now stops at the booking section's own end |
+| 2 | Bare source URLs in `docs/research-notes.md` were auto-linked on GitHub | All addresses wrapped in backticks; a test rejects bare `http(s)://` or `www.` addresses outside code |
+| 3 | `csvCell` did not quote CR although `parseCsv` ends rows on CR | CR added to the quoting rule; round-trip tests for CR, LF and CRLF |
 
 ## Limitations
 

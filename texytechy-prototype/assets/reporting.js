@@ -251,9 +251,12 @@
 
   // ---------- close pack ----------
 
+  // Quote any cell that holds a comma, a double quote, LF or CR. parseCsv (like
+  // spreadsheet tools) ends a row on CR as well as LF, so an unquoted CR would
+  // split one cell into two rows (TEX-807 finding 3).
   function csvCell(v) {
     var s = String(v);
-    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
 
   function closePack(data, analysis, items, validations) {
@@ -286,7 +289,7 @@
   var api = {
     parseCsv: parseCsv, parseMoney: parseMoney, ingest: ingest, normalize: normalize, variance: variance,
     isMaterial: isMaterial, analyze: analyze, runPipeline: runPipeline, draftCommentary: draftCommentary,
-    commentaryStatus: commentaryStatus, closePack: closePack,
+    commentaryStatus: commentaryStatus, closePack: closePack, csvCell: csvCell,
     formatMoney: formatMoney, formatMargin: formatMargin, formatSignedMoney: formatSignedMoney, formatPct: formatPct
   };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

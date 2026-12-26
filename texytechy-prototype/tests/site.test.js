@@ -130,7 +130,12 @@ test('service page: static pricing, exclusions, security/FAQ and draft legal pla
 
 test('service page: booking placeholder with five questions and nothing to enter', () => {
   const html = read('finance-ops.html');
-  const sec = html.slice(html.indexOf('id="start-audit"'), html.indexOf('id="company-title"'));
+  const from = html.indexOf('id="start-audit"');
+  assert.ok(from > 0, 'booking section exists');
+  // End at the booking section's own closing tag so the slice can never span
+  // later sections (About, or the internal research notes).
+  const sec = html.slice(from, html.indexOf('</section>', from));
+  assert.doesNotMatch(sec, /<section\b|company-title|ceo-review-research/);
   assert.match(sec, /Booking is not available in this prototype/);
   assert.match(sec, /nothing on this page is submitted or collected/);
   const qs = sec.slice(sec.indexOf('<ol'), sec.indexOf('</ol>'));

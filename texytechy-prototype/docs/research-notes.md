@@ -10,7 +10,8 @@ be removed before any customer-facing use.
   Relayed to Engineering in the TEX-806 brief. Engineering did no independent web
   research and did not open any of the sources below.
 * All sources were retrieved by R&D on **26 Dec 2026**. The addresses are kept as
-  plain text. The site shows only the domain names as plain text (no links), so
+  inert code text in backticks, so GitHub does not turn them into links
+  (`tests/research-notes.test.js` rejects bare URLs in this file). The site shows only the domain names as plain text (no links), so
   the prototype stays local-only (`tests/site.test.js` still forbids URLs in
   shipped files).
 * These are attributed research estimates. None of them is a promise, a quote, a
@@ -18,16 +19,17 @@ be removed before any customer-facing use.
 
 | # | Topic | What R&D reports | Source as reported (plain text) | Status and caveat |
 |---|---|---|---|---|
-| 1 | Stripe ACH fees | 0.8 percent per transaction, capped at USD 5 per transaction | https://paycove.io (secondary source, not Stripe) | Must be checked against Stripe's official current pricing before any use. No checkout link or payment action exists or is planned in this prototype. |
-| 2 | Competitor OCR pricing | Entry tiers USD 12-32/month; multi-user tiers USD 50-150+/month | https://g2.com | Indicative, vendor- and plan-dependent. Not universal competitor pricing and not verified primary-source quotes. |
-| 3 | Senior .NET/AWS contractor benchmark | Latest estimate USD 5,700-10,000+/month, against a roadmap budget of USD 4,500-5,500/month described as mid-level/part-time | https://lemon.io | **Discrepancy kept on purpose:** earlier R&D reports TEX-796 and TEX-799 estimated USD 9,500-16,000+/month from the same domain. The latest figure is attributed to R&D and is pending a dated quote for a specific role and hours. It is not a settled fact. |
-| 4 | Solo delivery capacity | Plan for 3-5 retainers alongside builds, rather than 10 | https://clearlyrated.ai | Unvalidated planning recommendation that depends on workload; not an established hard capacity ceiling. CEO approval of the financial-model adjustment is pending. |
-| 5 | Offer ladder | Audit USD 1,500-2,500; Build USD 6,000-15,000; Retainer USD 1,250-2,500/month judged plausible | https://binaryflow.co | Plausibility opinion from one source. Prices stay labelled PROPOSED: not market-validated and not approved commercial terms. |
+| 1 | Stripe ACH fees | 0.8 percent per transaction, capped at USD 5 per transaction | `https://paycove.io` (secondary source, not Stripe) | Must be checked against Stripe's official current pricing before any use. No checkout link or payment action exists or is planned in this prototype. |
+| 2 | Competitor OCR pricing | Entry tiers USD 12-32/month; multi-user tiers USD 50-150+/month | `https://g2.com` | Indicative, vendor- and plan-dependent. Not universal competitor pricing and not verified primary-source quotes. |
+| 3 | Senior .NET/AWS contractor benchmark | Latest estimate USD 5,700-10,000+/month, against a roadmap budget of USD 4,500-5,500/month described as mid-level/part-time | `https://lemon.io` | **Discrepancy kept on purpose:** earlier R&D reports TEX-796 and TEX-799 estimated USD 9,500-16,000+/month from the same domain. The latest figure is attributed to R&D and is pending a dated quote for a specific role and hours. It is not a settled fact. |
+| 4 | Solo delivery capacity | Plan for 3-5 retainers alongside builds, rather than 10 | `https://clearlyrated.ai` | Unvalidated planning recommendation that depends on workload; not an established hard capacity ceiling. CEO approval of the financial-model adjustment is pending. |
+| 5 | Offer ladder | Audit USD 1,500-2,500; Build USD 6,000-15,000; Retainer USD 1,250-2,500/month judged plausible | `https://binaryflow.co` | Plausibility opinion from one source. Prices stay labelled PROPOSED: not market-validated and not approved commercial terms. |
 
 ## How the site was qualified (TEX-806)
 
-* `finance-ops.html`: new internal section `#ceo-review-research` after the
-  booking placeholder, marked "INTERNAL: NOT CUSTOMER COPY", with the five
+* `finance-ops.html`: new internal section `#ceo-review-research`, the last
+  section inside `<main>` (after the booking placeholder and the About
+  section), marked "INTERNAL: NOT CUSTOMER COPY", with the five
   findings, their sources, caveats and effect. The pricing section has a new
   note (`#pricing-status`) saying the prices are proposed, not market-validated
   and not approved, with a link to that section. The site uses the word
