@@ -35,9 +35,37 @@
     if (!Number.isInteger(entry.amountCents)) {
       throw new TypeError(source + ' ' + entry.ref + ': amountCents must be an integer');
     }
-    if (typeof entry.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
-      throw new TypeError(source + ' ' + entry.ref + ': date must be YYYY-MM-DD');
+    if (!isValidDate(entry.date)) {
+      throw new TypeError(source + ' ' + entry.ref + ': date must be a real calendar date in YYYY-MM-DD form');
     }
+  }
+
+  /** True only for a real calendar date written as YYYY-MM-DD (e.g. rejects 2026-02-30). */
+  function isValidDate(value) {
+    if (typeof value !== 'string') { return false; }
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!m) { return false; }
+    var y = Number(m[1]); var mo = Number(m[2]); var d = Number(m[3]);
+    if (mo < 1 || mo > 12 || d < 1) { return false; }
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+  }
+
+  /**
+   * Nonnegative unreconciled magnitude for one record, in cents.
+   * - All sources present: largest minus smallest amount (0 when matched).
+   * - Missing from a source: the largest absolute amount present, or the
+   *   spread between present amounts if that is larger. A missing refund
+   *   (negative amount) therefore counts as a positive exception and can
+   *   never cancel out a missing invoice in an aggregate total.
+   */
+  function varianceOf(amounts, missing) {
+    var maxA = Math.max.apply(null, amounts);
+    var minA = Math.min.apply(null, amounts);
+    var spread = maxA - minA;
+    if (!missing) { return spread; }
+    var maxAbs = Math.max(Math.abs(maxA), Math.abs(minA));
+    return Math.max(maxAbs, spread);
   }
 
   function indexByRef(entries, source) {
@@ -88,9 +116,11 @@
       } else {
         status = 'amount_mismatch';
       }
+      // The record is anchored ("pinned") to its bookkeeping entry when there
+      // is one, otherwise to the payment, otherwise to the spreadsheet row.
+      // The Reconciliation view filters months by this anchor date; the
+      // per-source views filter by each entry's own date (see filterRecords).
       var first = entries.ledger || entries.payments || entries.sheet;
-      var maxA = Math.max.apply(null, amounts);
-      var minA = Math.min.apply(null, amounts);
       records.push({
         ref: ref,
         date: first.date,
@@ -102,10 +132,7 @@
         ledgerCents: entries.ledger ? entries.ledger.amountCents : null,
         paymentsCents: entries.payments ? entries.payments.amountCents : null,
         sheetCents: entries.sheet ? entries.sheet.amountCents : null,
-        // Spread between the largest and smallest amount seen across sources.
-        // For a record present in only one source the spread is that amount,
-        // because the whole amount is unreconciled.
-        varianceCents: missingFrom.length > 0 ? maxA : maxA - minA,
+        varianceCents: varianceOf(amounts, missingFrom.length > 0),
         entries: entries
       });
     });
@@ -143,21 +170,41 @@
     };
   }
 
+  var SEARCH_FIELDS = ['counterparty', 'description', 'account', 'method', 'owner'];
+
+  function entryText(e) {
+    if (!e) { return ''; }
+    return SEARCH_FIELDS.map(function (k) { return typeof e[k] === 'string' ? e[k] : ''; }).join(' ');
+  }
+
   /**
    * Filter records. All criteria optional.
+   * - source 'all' or absent (Reconciliation view): month uses the record's
+   *   anchor month; query searches the ref and the text of every source entry.
+   * - source 'ledger' | 'payments' | 'sheet' (single-source view): only records
+   *   present in that source; month uses THAT entry's own date; query searches
+   *   the ref and THAT entry's text (what the view actually shows).
    * @param {object[]} records
    * @param {{status?: string, month?: string, query?: string, source?: string}} f
    */
   function filterRecords(records, f) {
     f = f || {};
     var q = (f.query || '').trim().toLowerCase();
+    var src = f.source && f.source !== 'all' ? f.source : null;
+    if (src !== null && SOURCES.indexOf(src) === -1) {
+      throw new TypeError('filterRecords: unknown source ' + src);
+    }
     return records.filter(function (r) {
+      var e = src ? r.entries[src] : null;
+      if (src && !e) { return false; }
       if (f.status && f.status !== 'all' && r.status !== f.status) { return false; }
-      if (f.month && f.month !== 'all' && r.month !== f.month) { return false; }
-      if (f.source && f.source !== 'all' && r[f.source + 'Cents'] === null) { return false; }
+      if (f.month && f.month !== 'all') {
+        var month = src ? e.date.slice(0, 7) : r.month;
+        if (month !== f.month) { return false; }
+      }
       if (q) {
-        var hay = (r.ref + ' ' + r.counterparty + ' ' + r.description).toLowerCase();
-        if (hay.indexOf(q) === -1) { return false; }
+        var hay = r.ref + ' ' + (src ? entryText(e) : SOURCES.map(function (s) { return entryText(r.entries[s]); }).join(' '));
+        if (hay.toLowerCase().indexOf(q) === -1) { return false; }
       }
       return true;
     });
@@ -173,8 +220,13 @@
     return (neg ? '-$' : '$') + dollars + '.' + rest;
   }
 
+  /** Every month that appears in any record's anchor date or any entry date. */
   function months(records) {
-    var set = new Set(records.map(function (r) { return r.month; }));
+    var set = new Set();
+    records.forEach(function (r) {
+      set.add(r.month);
+      SOURCES.forEach(function (s) { if (r.entries[s]) { set.add(r.entries[s].date.slice(0, 7)); } });
+    });
     return Array.from(set).sort();
   }
 
@@ -185,6 +237,7 @@
     reconcile: reconcile,
     summarize: summarize,
     filterRecords: filterRecords,
+    isValidDate: isValidDate,
     formatCents: formatCents,
     months: months
   };

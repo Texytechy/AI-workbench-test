@@ -295,8 +295,13 @@ tfoot td, tfoot th { font-weight: 700; background: #eef2f8; }
   color: var(--brand);
   text-decoration: underline;
   cursor: pointer;
-  padding: 0.25rem;
-  min-height: 32px;
+  padding: 0.25rem 0.5rem;
+  /* WCAG 2.5.5-style 44x44 CSS px target, matching the other controls. */
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 dialog {
@@ -311,6 +316,7 @@ dialog::backdrop { background: rgba(20, 33, 61, 0.55); }
 .compare .card h3 { font-size: 1rem; }
 .compare .absent { color: var(--accent); font-weight: 700; }
 
+.filter-help { font-size: 0.9rem; color: var(--ink-soft); margin: 0.25rem 0 0.5rem; }
 .live-status { min-height: 1.5rem; font-size: 0.9rem; color: var(--ink-soft); }
 
 .visually-hidden {

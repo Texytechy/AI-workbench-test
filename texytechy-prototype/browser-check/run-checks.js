@@ -1,20 +1,40 @@
 'use strict';
 // Optional real-browser checks for the Texytechy prototype (FICTIONAL demo).
-// Usage (from texytechy-prototype/browser-check): npm install && node run-checks.js
-// Writes screenshots to ../evidence/screenshots/ and results to
-// ../evidence/browser-check-results.json. Exit code 1 if any check fails.
+// Usage (from texytechy-prototype/browser-check):
+//   npm ci
+//   TEXY_CHROMIUM_PATH=/path/to/chrome node run-checks.js
+// Writes screenshots and results to browser-check/.out/ (git-ignored), so a
+// run never overwrites the historical evidence in ../evidence/. The results
+// record the source commit that was checked.
+// Exit codes: 0 all passed, 1 a check failed, 2 script error,
+// 3 UNAVAILABLE (no operator-provided browser; nothing was checked).
 const path = require('node:path');
 const fs = require('node:fs');
-const { launch, pageUrl, guardContext, watchPage, PROTO } = require('./launch');
+const { execFileSync } = require('node:child_process');
+const { launch, pageUrl, guardContext, watchPage, newLog, PROTO, BrowserUnavailableError } = require('./launch');
 
-const SHOTS = path.join(PROTO, 'evidence', 'screenshots');
-const RESULTS = path.join(PROTO, 'evidence', 'browser-check-results.json');
-const AXE = require.resolve('axe-core/axe.min.js');
+const OUT = path.join(__dirname, '.out');
+const SHOTS = path.join(OUT, 'screenshots');
+const RESULTS = path.join(OUT, 'browser-check-results.json');
+let AXE = null;
+try { AXE = require.resolve('axe-core/axe.min.js'); } catch (_e) { AXE = null; }
+
+function sourceProvenance() {
+  try {
+    const git = (args) => execFileSync('git', args, { cwd: PROTO, encoding: 'utf8' }).trim();
+    return {
+      commit: git(['rev-parse', 'HEAD']),
+      uncommittedChangesInPrototype: git(['status', '--porcelain', '--', '.']).split('\n').filter((l) => l && !/browser-check\/\.out\//.test(l)).length > 0
+    };
+  } catch (_e) {
+    return { commit: 'unknown (git not available)', uncommittedChangesInPrototype: null };
+  }
+}
 
 const PAGES = ['index.html', 'custom-software.html', 'finance-ops.html', 'how-we-work.html', 'demo.html', 'contact.html'];
 const VIEWPORTS = { desktop: { width: 1280, height: 800 }, mobile: { width: 390, height: 844 } };
 
-const log = { externalRequests: [], consoleErrors: [], pageErrors: [] };
+const log = newLog();
 const checks = [];
 function check(name, ok, detail) {
   checks.push({ name, ok: Boolean(ok), detail: detail === undefined ? '' : String(detail) });
@@ -25,9 +45,22 @@ async function text(page, sel) { return (await page.locator(sel).first().textCon
 async function rowCount(page, panel) { return page.locator(`#${panel} tbody tr[data-ref]`).count(); }
 
 async function main() {
+  const provenance = sourceProvenance();
+  let browser;
+  try {
+    browser = await launch();
+  } catch (err) {
+    if (err instanceof BrowserUnavailableError) {
+      console.log('UNAVAILABLE: browser checks were not run. ' + err.message);
+      console.log('Source commit: ' + provenance.commit);
+      process.exitCode = 3;
+      return;
+    }
+    throw err;
+  }
   fs.mkdirSync(SHOTS, { recursive: true });
-  const browser = await launch();
-  check('browser launched', true, 'Chromium ' + browser.version());
+  const browserVersion = browser.version();
+  check('browser launched', true, 'browser ' + browserVersion);
 
   // ---------- Every page at desktop and mobile size ----------
   for (const [vpName, vp] of Object.entries(VIEWPORTS)) {
@@ -117,9 +150,20 @@ async function main() {
     await page.fill('#filter-query', 'inv-1004');
     check('search "inv-1004" shows 1 row', (await rowCount(page, 'panel-recon')) === 1);
     check('result count announced', (await text(page, '#result-count')) === 'Showing 1 of 13 fictional records in this view.');
+    // Payments tab searches the payment entry text (TEX-793 finding 4).
+    await page.click('#filter-reset');
+    await page.click('#tab-payments');
+    await page.fill('#filter-query', 'check deposit');
+    check('Payments tab: search "check deposit" shows INV-1009', (await rowCount(page, 'panel-payments')) === 1 &&
+      (await page.locator('#panel-payments tbody tr[data-ref="INV-1009"]').count()) === 1);
+    await page.click('#tab-recon');
     await page.fill('#filter-query', 'zzz-no-match');
     check('no-match search shows empty message', (await page.locator('#panel-recon tbody').textContent()).includes('No fictional records match'));
     await page.click('#filter-reset');
+
+    // View buttons are at least 44x44 CSS px (TEX-793 finding 4).
+    const box = await page.locator('#panel-recon button[data-ref="INV-1004"]').boundingBox();
+    check('View button target is at least 44x44px', box && box.width >= 44 && box.height >= 44, box && `${box.width}x${box.height}`);
 
     // Record detail
     await page.click('#panel-recon button[data-ref="INV-1004"]');
@@ -175,8 +219,11 @@ async function main() {
   }
 
   // ---------- axe-core automated accessibility scan ----------
-  // bypassCSP is needed only so the axe script can be injected for scanning.
-  {
+  // bypassCSP is needed only so the axe script can be injected for scanning;
+  // CSP violations are therefore recorded by the other contexts above.
+  if (!AXE) {
+    check('axe-core available for accessibility scan', false, 'axe-core not installed: run npm ci');
+  } else {
     const context = await browser.newContext({ viewport: VIEWPORTS.desktop, bypassCSP: true });
     await guardContext(context, log);
     const page = await context.newPage();
@@ -203,12 +250,16 @@ async function main() {
   await browser.close();
 
   check('no external network requests attempted', log.externalRequests.length === 0, JSON.stringify(log.externalRequests));
-  check('no console errors or CSP violations', log.consoleErrors.length === 0, JSON.stringify(log.consoleErrors));
+  check('no console errors', log.consoleErrors.length === 0, JSON.stringify(log.consoleErrors));
+  check('no CSP violations reported (securitypolicyviolation events)', log.cspViolations.length === 0, JSON.stringify(log.cspViolations));
   check('no uncaught page errors', log.pageErrors.length === 0, JSON.stringify(log.pageErrors));
 
   const failed = checks.filter((c) => !c.ok);
   const out = {
     note: 'Generated by browser-check/run-checks.js against local file:// pages. FICTIONAL demo data only.',
+    generatedAt: new Date().toISOString(),
+    source: provenance,
+    browser: browserVersion,
     passed: checks.length - failed.length,
     failed: failed.length,
     checks,

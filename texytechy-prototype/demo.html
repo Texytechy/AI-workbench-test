@@ -66,18 +66,19 @@
           </div>
           <div>
             <label for="filter-month">Month</label>
-            <select id="filter-month">
+            <select id="filter-month" aria-describedby="filter-help">
               <option value="all">All months</option>
             </select>
           </div>
           <div>
-            <label for="filter-query">Search reference or name</label>
-            <input id="filter-query" type="search" autocomplete="off" placeholder="e.g. INV-1004">
+            <label for="filter-query">Search reference, name or description</label>
+            <input id="filter-query" type="search" autocomplete="off" placeholder="e.g. INV-1004" aria-describedby="filter-help">
           </div>
           <div>
             <button type="button" class="button secondary" id="filter-reset">Reset filters</button>
           </div>
         </div>
+        <p id="filter-help" class="filter-help">Month and search apply to the open tab. The Reconciliation tab files each record under its bookkeeping date and searches all three sources; the Bookkeeping, Payments and Spreadsheet tabs use each entry's own date and text.</p>
         <p id="result-count" role="status" aria-live="polite"></p>
 
         <div role="tablist" aria-label="Demo views" id="tablist">

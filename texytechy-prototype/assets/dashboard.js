@@ -308,7 +308,14 @@
       render();
       // Tables were re-rendered; return focus to the matching View button.
       var panel = $('panel-' + state.activeTab);
-      var target = ref ? panel.querySelector('button[data-ref="' + ref + '"]') : null;
+      // Compare attribute values directly instead of building a CSS selector,
+      // so references with spaces, quotes or other special characters work.
+      var target = null;
+      if (ref !== null) {
+        Array.prototype.forEach.call(panel.querySelectorAll('button[data-ref]'), function (b) {
+          if (target === null && b.getAttribute('data-ref') === ref) { target = b; }
+        });
+      }
       if (target) { target.focus(); }
     });
     $('detail-review').addEventListener('click', function () {

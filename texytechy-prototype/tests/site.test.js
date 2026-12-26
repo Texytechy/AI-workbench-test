@@ -133,10 +133,63 @@ test('dashboard script builds DOM without innerHTML (no injection path)', () => 
   assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
 });
 
-test('images, if any, have alt text', () => {
+test('pages ship no images or media (no brand assets were supplied); decorative-only content is not hidden content', () => {
+  // The prototype deliberately has no imagery. This fails if an image, icon,
+  // background image or media element is added without revisiting this test
+  // (and the accessibility review that goes with it).
   for (const page of Object.keys(PAGES)) {
-    for (const m of read(page).matchAll(/<img\b[^>]*>/g)) {
-      assert.match(m[0], /\salt="/, page);
+    const html = read(page);
+    assert.doesNotMatch(html, /<(img|svg|picture|video|audio|iframe|object|embed|canvas)\b/i, page + ' media element');
+    assert.doesNotMatch(html, /<link\b[^>]*rel="(icon|shortcut icon|apple-touch-icon)"/i, page + ' icon link');
+    // Nothing with real content is hidden from assistive technology.
+    for (const m of html.matchAll(/<([a-z0-9]+)\b[^>]*aria-hidden="true"[^>]*>([^<]*)</gi)) {
+      assert.equal(m[2].trim(), '', page + ' aria-hidden element with text: ' + m[0]);
     }
   }
+  assert.doesNotMatch(read('assets/styles.css'), /url\(/i, 'styles.css loads no image or font files');
+});
+
+test('all small interactive controls declare at least 44px targets', () => {
+  const css = read('assets/styles.css');
+  const block = (sel) => {
+    const m = css.match(new RegExp(sel.replace('.', '\\.') + '\\s*\\{([^}]*)\\}'));
+    assert.ok(m, sel + ' rule exists');
+    return m[1];
+  };
+  const px = (body, prop) => {
+    const m = body.match(new RegExp('(^|[\\s;])' + prop + ':\\s*(\\d+)px'));
+    return m ? Number(m[2]) : 0;
+  };
+  const link = block('.link-button');
+  assert.ok(px(link, 'min-height') >= 44, '.link-button min-height');
+  assert.ok(px(link, 'min-width') >= 44, '.link-button min-width');
+  for (const m of css.matchAll(/min-height:\s*(\d+)px/g)) {
+    assert.ok(Number(m[1]) >= 44, 'every px min-height in styles.css is >= 44, found ' + m[0]);
+  }
+});
+
+test('dashboard does not build CSS selectors from record references', () => {
+  const js = read('assets/dashboard.js');
+  // A reference containing a quote, bracket or backslash would break such a selector.
+  assert.doesNotMatch(js, /querySelector(All)?\([^)]*\+/, 'selector built by string concatenation');
+  assert.doesNotMatch(js, /querySelector(All)?\(`[^`]*\$\{/, 'selector built by template literal');
+  assert.match(js, /getAttribute\('data-ref'\) === ref/);
+});
+
+test('demo explains how month and search filters apply per tab', () => {
+  const html = read('demo.html');
+  assert.match(html, /<label for="filter-query">Search reference, name or description<\/label>/);
+  assert.match(html, /id="filter-help"/);
+  assert.match(html, /<select id="filter-month" aria-describedby="filter-help">/);
+  assert.match(html, /files each record under its bookkeeping date/);
+});
+
+test('optional browser tooling uses no substitute browser or ffmpeg binaries', () => {
+  const pkg = JSON.parse(read('browser-check/package.json'));
+  const deps = Object.keys(Object.assign({}, pkg.dependencies, pkg.devDependencies));
+  assert.deepEqual(deps.sort(), ['axe-core', 'playwright-core']);
+  for (const f of ['browser-check/launch.js', 'browser-check/run-checks.js', 'browser-check/package-lock.json']) {
+    assert.doesNotMatch(read(f), /sparticuz|ffmpeg/i, f);
+  }
+  assert.equal(fs.existsSync(path.join(ROOT, 'browser-check', 'walkthrough.js')), false, 'walkthrough.js removed');
 });

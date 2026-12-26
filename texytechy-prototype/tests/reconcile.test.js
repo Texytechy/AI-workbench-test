@@ -134,3 +134,131 @@ test('every demo record is labelled fictional', () => {
     }
   }
 });
+
+// ---------- Regression tests for Staff review TEX-793 (PR #28) ----------
+
+function src(ref, amountCents, date, extra) {
+  return Object.assign(entry(ref, amountCents, date), extra || {});
+}
+
+test('missing refund gives a positive variance, not a negative one', () => {
+  const recs = R.reconcile({ ledger: [entry('RF-1', -2500)], payments: [], sheet: [entry('RF-1', -2500)] });
+  assert.equal(recs[0].status, 'missing');
+  assert.deepEqual(recs[0].missingFrom, ['payments']);
+  assert.equal(recs[0].varianceCents, 2500);
+  assert.equal(R.summarize(recs).unreconciledCents, 2500);
+});
+
+test('refund present in only one source gives its full magnitude', () => {
+  const recs = R.reconcile({ ledger: [], payments: [entry('RF-2', -730)], sheet: [] });
+  assert.equal(recs[0].varianceCents, 730);
+});
+
+test('missing invoice and missing offsetting refund do not cancel out', () => {
+  const recs = R.reconcile({
+    ledger: [entry('INV-A', 10000), entry('RF-A', -10000)],
+    payments: [],
+    sheet: [entry('INV-A', 10000), entry('RF-A', -10000)]
+  });
+  const s = R.summarize(recs);
+  assert.equal(s.exceptionCount, 2);
+  assert.equal(s.unreconciledCents, 20000); // was 0 before the fix
+  // Source totals still net to zero: they are signed, the exception total is a magnitude.
+  assert.equal(s.totals.ledger, 0);
+});
+
+test('mixed-negative cases: every exception magnitude is nonnegative and totals add up', () => {
+  const data = {
+    ledger: [entry('M1', 5000), entry('M2', -1200), entry('M3', 800), entry('M4', -300), entry('M5', 100)],
+    payments: [entry('M1', -5000), entry('M2', -1000), entry('M4', -300), entry('M5', 100)],
+    sheet: [entry('M1', 5000), entry('M2', -1200), entry('M3', -200), entry('M5', 100)]
+  };
+  const recs = R.reconcile(data);
+  const by = Object.fromEntries(recs.map((r) => [r.ref, r]));
+  // Hand-calculated:
+  assert.equal(by.M1.status, 'amount_mismatch'); assert.equal(by.M1.varianceCents, 10000); // 5000 - (-5000)
+  assert.equal(by.M2.status, 'amount_mismatch'); assert.equal(by.M2.varianceCents, 200); // -1000 - (-1200)
+  assert.equal(by.M3.status, 'missing'); assert.equal(by.M3.varianceCents, 1000); // max(|800|, 800 - (-200))
+  assert.equal(by.M4.status, 'missing'); assert.equal(by.M4.varianceCents, 300); // missing refund
+  assert.equal(by.M5.status, 'matched'); assert.equal(by.M5.varianceCents, 0);
+  for (const r of recs) { assert.ok(r.varianceCents >= 0, r.ref); }
+  const s = R.summarize(recs);
+  assert.equal(s.unreconciledCents, 10000 + 200 + 1000 + 300);
+  assert.equal(s.totals.ledger, 5000 - 1200 + 800 - 300 + 100);
+  assert.equal(s.totals.payments, -5000 - 1000 - 300 + 100);
+  assert.equal(s.totals.sheet, 5000 - 1200 - 200 + 100);
+});
+
+test('invalid calendar dates are rejected, real ones accepted', () => {
+  for (const bad of ['2026-02-30', '2026-02-29', '2026-13-01', '2026-00-10', '2026-04-31', '2026-01-00', '2026-1-01', ' 2026-01-01']) {
+    assert.equal(R.isValidDate(bad), false, bad);
+    assert.throws(() => R.reconcile({ ledger: [entry('D', 1, bad)], payments: [], sheet: [] }), /real calendar date/, bad);
+  }
+  for (const good of ['2028-02-29', '2026-12-31', '2026-01-01']) {
+    assert.equal(R.isValidDate(good), true, good);
+  }
+  assert.equal(R.isValidDate(20260101), false);
+});
+
+test('Payments view search matches payment descriptions and methods', () => {
+  const recs = R.reconcile(DATA);
+  // "Check deposit" exists only in the payments source (INV-1009).
+  assert.deepEqual(R.filterRecords(recs, { query: 'check deposit', source: 'payments' }).map((r) => r.ref), ['INV-1009']);
+  assert.equal(R.filterRecords(recs, { query: 'bank transfer', source: 'payments' }).length, 3);
+  assert.equal(R.filterRecords(recs, { query: 'Card (simulated)', source: 'payments' }).length, 8);
+  // A ledger-only phrase does not match rows in the Payments view.
+  assert.equal(R.filterRecords(recs, { query: 'holiday pies', source: 'payments' }).length, 0);
+  assert.deepEqual(R.filterRecords(recs, { query: 'holiday pies', source: 'ledger' }).map((r) => r.ref), ['INV-1009']);
+  // The Reconciliation view searches all sources.
+  assert.deepEqual(R.filterRecords(recs, { query: 'check deposit' }).map((r) => r.ref), ['INV-1009']);
+  assert.equal(R.filterRecords(recs, { query: 'order tracker row', source: 'sheet' }).length, 12);
+  assert.throws(() => R.filterRecords(recs, { source: 'bank' }), /unknown source/);
+});
+
+test('cross-month records: source views use their own entry date, reconciliation uses the anchor', () => {
+  const data = {
+    ledger: [src('X-1', 1000, '2026-10-30'), src('X-2', 500, '2026-11-02')],
+    payments: [src('X-1', 1000, '2026-11-03'), src('X-2', 500, '2026-11-04')],
+    sheet: [src('X-1', 1000, '2026-10-30')]
+  };
+  const recs = R.reconcile(data);
+  const refs = (f) => R.filterRecords(recs, f).map((r) => r.ref);
+  assert.deepEqual(R.months(recs), ['2026-10', '2026-11']);
+  assert.deepEqual(refs({ month: '2026-10' }), ['X-1']); // anchored to ledger date
+  assert.deepEqual(refs({ month: '2026-10', source: 'payments' }), []); // payment was in November
+  assert.deepEqual(refs({ month: '2026-11', source: 'payments' }), ['X-1', 'X-2']);
+  assert.deepEqual(refs({ month: '2026-10', source: 'ledger' }), ['X-1']);
+  // Payments-only record is anchored to its payment date.
+  const only = R.reconcile({ ledger: [], payments: [src('P-1', 10, '2026-12-01')], sheet: [] });
+  assert.equal(only[0].month, '2026-12');
+});
+
+test('per-source month filters partition each source total exactly', () => {
+  const data = {
+    ledger: [src('X-1', 1000, '2026-10-30'), src('X-2', 500, '2026-11-02')],
+    payments: [src('X-1', 1000, '2026-11-03'), src('X-2', 480, '2026-12-01')],
+    sheet: [src('X-1', 1000, '2026-10-30'), src('X-2', 500, '2026-11-02')]
+  };
+  const recs = R.reconcile(data);
+  for (const s of R.SOURCES) {
+    let total = 0;
+    for (const m of R.months(recs)) {
+      total += R.filterRecords(recs, { month: m, source: s }).reduce((a, r) => a + r[s + 'Cents'], 0);
+    }
+    assert.equal(total, R.summarize(recs).totals[s], s);
+  }
+});
+
+test('references with spaces, quotes and special characters reconcile and filter', () => {
+  const odd = ['INV 77', 'A"B', "C'D", 'E]F\\G', 'Ünï-çødé #1'];
+  const recs = R.reconcile({
+    ledger: odd.map((r) => entry(r, 100)),
+    payments: odd.map((r) => entry(r, 100)),
+    sheet: odd.map((r) => entry(r, 100))
+  });
+  assert.equal(recs.length, odd.length);
+  for (const r of recs) { assert.equal(r.status, 'matched', r.ref); }
+  for (const ref of odd) {
+    assert.deepEqual(R.filterRecords(recs, { query: ref }).map((r) => r.ref), [ref], ref);
+  }
+});
