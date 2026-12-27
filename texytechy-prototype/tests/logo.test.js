@@ -1,5 +1,5 @@
 'use strict';
-// TEX-823 (+ TEX-833 revised concept A2): static checks for the logo/icon SVG files in brand/ and the
+// TEX-823 (+ TEX-833 revised concept A2, TEX-842 A1 refinements A3 and A4): static checks for the logo/icon SVG files in brand/ and the
 // preview page logo-preview.html. Built-in modules only. These checks read
 // the files as text; they do not render anything (see the PR for the
 // separate raster/browser evidence and its limits).
@@ -12,10 +12,15 @@ const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const PREVIEW = 'logo-preview.html';
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const ICONS = { A: 'brand/texytechy-icon.svg', A2: 'brand/texytechy-icon-a2.svg', B: 'brand/texytechy-icon-b.svg' };
+const ICONS = {
+  A: 'brand/texytechy-icon.svg', A2: 'brand/texytechy-icon-a2.svg', A3: 'brand/texytechy-icon-a3.svg',
+  A4: 'brand/texytechy-icon-a4.svg', B: 'brand/texytechy-icon-b.svg'
+};
 const LOGOS = {
   A: { light: 'brand/texytechy-logo.svg', dark: 'brand/texytechy-logo-dark.svg' },
   A2: { light: 'brand/texytechy-logo-a2.svg', dark: 'brand/texytechy-logo-a2-dark.svg' },
+  A3: { light: 'brand/texytechy-logo-a3.svg', dark: 'brand/texytechy-logo-a3-dark.svg' },
+  A4: { light: 'brand/texytechy-logo-a4.svg', dark: 'brand/texytechy-logo-a4-dark.svg' },
   B: { light: 'brand/texytechy-logo-b.svg', dark: 'brand/texytechy-logo-b-dark.svg' }
 };
 const SVGS = fs.readdirSync(path.join(ROOT, 'brand')).filter((f) => f.endsWith('.svg')).map((f) => 'brand/' + f).sort();
@@ -24,6 +29,9 @@ const PALETTE = { ink: '#14213d', brand: '#0b5cad', amber: '#ffbf47', white: '#f
 const DARK_BG = '#14213d';
 const LIGHT_BG = '#ffffff';
 const WIDE_FONT_EM = 5.6;
+// Wordmark placement per variant: A1, A2, A3 and B share the TEX-823 wordmark; A4 (TEX-842) enlarges it.
+const A1_WORDMARK = { x: '80', y: '43', 'font-size': '30', 'font-weight': '700', textLength: '160' };
+const WORDMARK = { A: A1_WORDMARK, A2: A1_WORDMARK, A3: A1_WORDMARK, B: A1_WORDMARK, A4: { x: '76', y: '43', 'font-size': '32', 'font-weight': '700', textLength: '172' } };
 
 // ---------- A small, strict XML well-formedness parser ----------
 // Supports what these hand-written files use: elements, double-quoted
@@ -108,8 +116,9 @@ test('the parser rejects broken markup (so the validity checks can fail)', () =>
   assert.equal(contrast('#000000', '#ffffff').toFixed(1), '21.0');
 });
 
-test('brand/ holds exactly the nine expected SVG files', () => {
-  assert.deepEqual(SVGS, [ICONS.A, ICONS.A2, ICONS.B, LOGOS.A.light, LOGOS.A.dark, LOGOS.A2.light, LOGOS.A2.dark, LOGOS.B.light, LOGOS.B.dark].sort());
+test('brand/ holds exactly the fifteen expected SVG files', () => {
+  assert.equal(SVGS.length, 15);
+  assert.deepEqual(SVGS, [...Object.values(ICONS), ...Object.values(LOGOS).flatMap((l) => [l.light, l.dark])].sort());
 });
 
 test('every SVG is well-formed, self-contained and uses only basic shapes', () => {
@@ -191,7 +200,8 @@ test('each logo repeats its icon exactly and carries the "Texytechy" wordmark in
       assert.deepEqual(shapes(g), iconShapes, `${f} matches ${ICONS[variant]}`);
       const text = svg.children.find((c) => c.name === 'text');
       assert.match(text.attrs['font-family'], /^system-ui, .*sans-serif$/, f + ' system font stack only');
-      assert.equal(text.attrs.textLength, '160', f + ' wordmark width in renderers that honour textLength');
+      for (const [k, v] of Object.entries(WORDMARK[variant])) { assert.equal(text.attrs[k], v, `${f} wordmark ${k}`); }
+      assert.equal(text.attrs.lengthAdjust, 'spacing', f + ' textLength adjusts spacing, not glyph shapes');
       // Renderers that ignore textLength draw the natural width. DejaVu Sans Bold, a wide
       // fallback font, measured 5.6 em for "Texytechy" in the TEX-823 raster check;
       // the wordmark must still end inside the viewBox with an 8-unit margin.
@@ -547,12 +557,20 @@ function anyClassTokens(tag) {
   return m ? (m[1] ?? m[2] ?? m[3]).trim().split(/\s+/).filter(Boolean) : [];
 }
 const openingTags = (s) => [...s.matchAll(/<([a-zA-Z][\w-]*)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g)];
-const PANEL_SECTIONS = { 'concept-a2': 'a2', 'favicon-compare': 'cmp', 'concept-a': 'a', 'concept-b': 'b' };
+const PANEL_SECTIONS = { 'refine-compare': 'rc', 'concept-a3': 'a3', 'concept-a4': 'a4', 'concept-a2': 'a2', 'favicon-compare': 'cmp', 'concept-a': 'a', 'concept-b': 'b' };
+// TEX-842: the all-versions favicon comparison, in this order.
+const RC_ICONS = [['A1', ICONS.A, 'Earlier A1'], ['A2', ICONS.A2, 'Revised A2'], ['A3', ICONS.A3, 'Refined A3'], ['A4', ICONS.A4, 'Refined A4']];
 const PANEL_IDS = Object.values(PANEL_SECTIONS).flatMap((v) => [`${v}-light`, `${v}-dark`]);
 
 // The exact <img> tags (in order) and visible text each panel must hold, and nothing else.
 function expectedPanel(id) {
   const [v, mode] = id.split('-');
+  if (v === 'rc') {
+    const imgs = [32, 16].flatMap((size) => RC_ICONS.map(([, f, name]) => `<img class="exact" src="${f}" width="${size}" height="${size}" alt="${name} icon, exactly ${size} px, ${mode} background">`));
+    for (const [, f] of RC_ICONS) { imgs.push(`<img class="exact" src="${f}" width="16" height="16" alt="">`); }
+    const labels = [32, 16].flatMap((size) => RC_ICONS.map(([l]) => `${l} ${size} px`)).concat(RC_ICONS.map(([l]) => `${l} | Texytechy`));
+    return { imgs, text: `${mode === 'light' ? 'Light' : 'Dark'} background ${labels.join(' ')}` };
+  }
   if (v === 'cmp') {
     const pair = [['A1', ICONS.A, 'Earlier A1'], ['A2', ICONS.A2, 'Revised A2']];
     const imgs = [32, 16].flatMap((size) => pair.map(([, f, name]) => `<img class="exact" src="${f}" width="${size}" height="${size}" alt="${name} icon, exactly ${size} px, ${mode} background">`));
@@ -560,10 +578,10 @@ function expectedPanel(id) {
     const title = mode === 'light' ? 'Light' : 'Dark';
     return { imgs, text: `${title} background A1 32 px A2 32 px A1 16 px A2 16 px A1 | Texytechy A2 | Texytechy` };
   }
-  const variant = { a2: 'A2', a: 'A', b: 'B' }[v];
+  const variant = { a2: 'A2', a3: 'A3', a4: 'A4', a: 'A', b: 'B' }[v];
   const logo = LOGOS[variant][mode]; const icon = ICONS[variant];
-  const logoName = { A2: 'revised concept A2', A: 'concept A', B: 'concept B' }[variant];
-  const iconName = { A2: 'Revised A2 icon', A: 'Concept A icon', B: 'Concept B icon' }[variant];
+  const logoName = { A2: 'revised concept A2', A3: 'refined concept A3', A4: 'refined concept A4', A: 'concept A', B: 'concept B' }[variant];
+  const iconName = { A2: 'Revised A2 icon', A3: 'Refined A3 icon', A4: 'Refined A4 icon', A: 'Concept A icon', B: 'Concept B icon' }[variant];
   const sfx = mode === 'dark' ? ', dark background' : '';
   return {
     imgs: [
@@ -593,7 +611,7 @@ function checkPanels(html) {
     panels[id] = p;
   }
   const all8 = openingTags(html).filter(([tag]) => anyClassTokens(tag).includes('panel'));
-  assert.equal(all8.length, PANEL_IDS.length, 'the page has exactly the eight known panels');
+  assert.equal(all8.length, PANEL_IDS.length, `the page has exactly the ${PANEL_IDS.length} known panels`);
   for (const [sectionId, v] of Object.entries(PANEL_SECTIONS)) {
     const section = elementById(html, sectionId);
     const rowAt = section.outer.indexOf('<div class="swatch-row">');
@@ -665,5 +683,155 @@ test('the stem check fails for the intended reason on severed upper T stems (and
     assert.notEqual(bad, svg, what + ' changed the icon');
     const problems = a2Problems(bad);
     assert.ok(problems.some((p) => /^stem severed/.test(p)), `${what}: ${problems.join('; ') || 'no problem found'}`);
+  }
+});
+
+// ---------- TEX-842: A3 and A4 refine the unchanged A1 (no A2 notch) ----------
+
+// The T and spark of a concept A icon, measured on the painted grid.
+function tGeometry(svgSrc) {
+  const g = paint(svgSrc);
+  const white = bbox(g, PALETTE.white);
+  let barBottom = white.y0; while (barBottom < 32 && g[barBottom][white.x0] === PALETTE.white) { barBottom++; }
+  const foot = g[white.y1 - 1];
+  const stemX0 = foot.indexOf(PALETTE.white); const stemX1 = foot.lastIndexOf(PALETTE.white) + 1;
+  return { g, white, barBottom, stemX0, stemX1, spark: bbox(g, PALETTE.amber) };
+}
+
+// Problems that break A1's essential design in a refinement. Returns [] when the icon is a faithful A1 refinement.
+function refinementProblems(svgSrc) {
+  const { g, white, barBottom, stemX0, stemX1, spark } = tGeometry(svgSrc);
+  const out = [];
+  // Crossbar: a solid white block across the full T width, at least 4 units tall.
+  for (let y = white.y0; y < barBottom; y++) {
+    if (!g[y].slice(white.x0, white.x1).every((c) => c === PALETTE.white)) { out.push(`crossbar row ${y} is not solid`); break; }
+  }
+  if (barBottom - white.y0 < 4) { out.push('crossbar thinner than 4 units'); }
+  // Stem: every row below the crossbar is exactly the same solid white span (no notch, no taper, nothing else white).
+  for (let y = barBottom; y < white.y1; y++) {
+    const xs = g[y].map((c, x) => (c === PALETTE.white ? x : -1)).filter((x) => x >= 0);
+    const solid = xs.length === stemX1 - stemX0 && xs[0] === stemX0 && xs[xs.length - 1] === stemX1 - 1;
+    if (!solid) { out.push(`stem row ${y} is not the plain stem ${stemX0}-${stemX1 - 1} (notch or extra shape, as in A2)`); break; }
+  }
+  if (stemX1 - stemX0 < 4) { out.push('stem thinner than 4 units'); }
+  if ((stemX0 + stemX1) !== (white.x0 + white.x1)) { out.push(`stem ${stemX0}-${stemX1} is not centred under the crossbar ${white.x0}-${white.x1}`); }
+  if (white.y1 - barBottom < 2 * (barBottom - white.y0)) { out.push('stem below the crossbar is too short to read as a T'); }
+  if (components(g, PALETTE.white) !== 1) { out.push('the white T is not one piece'); }
+  // Spark: one detached amber square, top-aligned with the crossbar, right of it, at least 4 units (2 px at 16 px) away.
+  if (spark.x1 < 0) { out.push('no amber spark'); return out; }
+  if (components(g, PALETTE.amber) !== 1) { out.push('spark is not one shape'); }
+  if (spark.x1 - spark.x0 !== spark.y1 - spark.y0 || spark.x1 - spark.x0 < 4) { out.push('spark is not a square of at least 4 units'); }
+  if (spark.y0 !== white.y0 || spark.y1 > barBottom) { out.push(`spark ${spark.y0}-${spark.y1} is not level with the crossbar ${white.y0}-${barBottom} as in A1`); }
+  if (spark.x0 - white.x1 < 4) { out.push(`spark gap ${spark.x0 - white.x1} units: at least 4 units (2 px at 16 px) needed`); }
+  return out;
+}
+
+// The exact designs described in the page notes (units on the 32-unit grid).
+const REFINED = {
+  A3: { bar: [4, 6, 14, 6], stem: [8, 6, 6, 20], spark: [22, 6, 6, 6] },
+  A4: { bar: [4, 4, 16, 6], stem: [8, 4, 8, 24], spark: [24, 4, 4, 4] }
+};
+const rectList = ([x, y, w, h], fill) => `{"x":"${x}","y":"${y}","width":"${w}","height":"${h}","fill":"${fill}"}`;
+
+test('A3 and A4 keep A1\'s essential design (solid T, no A2 notch, detached spark level with the crossbar) with a wider spark gap', () => {
+  for (const v of ['A3', 'A4']) { assert.deepEqual(refinementProblems(read(ICONS[v])), [], v); }
+  // The check can fail: A1 itself only lacks the wider gap, A2 breaks the stem and moves the spark.
+  assert.deepEqual(refinementProblems(read(ICONS.A)), ['spark gap 2 units: at least 4 units (2 px at 16 px) needed']);
+  const a2 = refinementProblems(read(ICONS.A2));
+  assert.ok(a2.some((p) => /notch/.test(p)) && a2.some((p) => /not level with the crossbar/.test(p)), a2.join('; '));
+  for (const v of ['A3', 'A4']) {
+    assert.ok(a2Problems(read(ICONS[v])).some((p) => /stem has no notch/.test(p)), `${v} does not reuse the A2 notch`);
+    const s = REFINED[v];
+    assert.deepEqual(shapes(parseXml(read(ICONS[v]))), [
+      '{"width":"32","height":"32","rx":"7","fill":"#0b5cad"}',
+      rectList(s.bar, PALETTE.white), rectList(s.stem, PALETTE.white), rectList(s.spark, PALETTE.amber)
+    ], `${v} exact shapes`);
+  }
+});
+
+const sectionText = (html, id) => pageText(elementById(html, id).inner);
+
+// Notes, comparison section and order for TEX-842.
+function checkRefinements(html) {
+  const order = ['refine-compare', 'concept-a3', 'concept-a4', 'concept-a2', 'favicon-compare', 'concept-a', 'concept-b'].map((id) => elementById(html, id));
+  for (let k = 1; k < order.length; k++) { assert.ok(order[k - 1].end <= order[k].start, `${order[k - 1].open} ends before ${order[k].open}`); }
+  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="brand\/texytechy-icon\.svg">/, 'A1 stays the page favicon');
+  const a1 = tGeometry(read(ICONS.A));
+  const a3 = tGeometry(read(ICONS.A3));
+  const a4 = tGeometry(read(ICONS.A4));
+  const t3 = sectionText(html, 'concept-a3');
+  const t4 = sectionText(html, 'concept-a4');
+  for (const [v, t] of [['A3', t3], ['A4', t4]]) {
+    assert.equal(t.split('Design note (changes versus A1).').length - 1, 1, `${v} design note`);
+    assert.match(t, /The A2 notch is not used\./, `${v} note says the A2 notch is not used`);
+  }
+  // The notes state the real numbers of the artwork.
+  assert.ok(t3.includes(`The stem is ${a3.stemX1 - a3.stemX0} units wide instead of ${a1.stemX1 - a1.stemX0}`), 'A3 note: stem width');
+  assert.ok(t3.includes(`The crossbar is ${a3.white.x1 - a3.white.x0} units wide instead of ${a1.white.x1 - a1.white.x0}`), 'A3 note: crossbar width');
+  assert.ok(t3.includes(`gap between crossbar and spark grows from ${a1.spark.x0 - a1.white.x1} to ${a3.spark.x0 - a3.white.x1} units`), 'A3 note: gap');
+  assert.ok(t4.includes(`The T is ${a4.white.y1 - a4.white.y0} units tall instead of ${a1.white.y1 - a1.white.y0}`), 'A4 note: height');
+  assert.ok(t4.includes(`The spark is ${a4.spark.x1 - a4.spark.x0} units square instead of ${a1.spark.x1 - a1.spark.x0}`), 'A4 note: spark size');
+  assert.ok(t4.includes(`gap to the crossbar grows from ${a1.spark.x0 - a1.white.x1} to ${a4.spark.x0 - a4.white.x1} units`), 'A4 note: gap');
+  const w = WORDMARK.A4;
+  assert.ok(t4.includes(`font size ${w['font-size']} instead of ${A1_WORDMARK['font-size']}, fitted width (textLength) ${w.textLength} instead of ${A1_WORDMARK.textLength} units, and starting at x ${w.x} instead of ${A1_WORDMARK.x}`), 'A4 note: wordmark');
+  // Favicon comparison: every Concept A version at exactly 32 and 16 px on light and dark, with tab mocks.
+  const rc = order[0];
+  for (const mode of ['light', 'dark']) {
+    const p = assertPanel(html, `rc-${mode}`, mode);
+    assert.ok(p.start > rc.start && p.end < rc.end, `rc-${mode} is inside the refine-compare section`);
+    for (const [label, f, name] of RC_ICONS) {
+      for (const size of [32, 16]) {
+        const tag = `<img class="exact" src="${f}" width="${size}" height="${size}" alt="${name} icon, exactly ${size} px, ${mode} background">`;
+        assert.equal(p.inner.split(tag).length - 1, 1, `rc ${mode} ${label} ${size}`);
+      }
+      assert.equal(p.inner.split(`<div class="tab-mock"><img class="exact" src="${f}" width="16" height="16" alt="">${label} | Texytechy</div>`).length - 1, 1, `rc ${mode} ${label} tab mock`);
+    }
+  }
+}
+
+test('preview page: A3 and A4 have design notes with their exact changes versus A1 and appear beside A1 and A2 at exactly 16 and 32 px', () => {
+  const html = read(PREVIEW);
+  checkRefinements(html);
+  const t = pageText(html);
+  assert.match(t, /Concept A, refined version \(A3\)/);
+  assert.match(t, /Concept A, refined version \(A4\)/);
+  assert.match(t, /Concept A, earlier version \(A1\): Spark T, unchanged/);
+  assert.match(t, /Concept A, revised version \(A2\)/);
+  assert.match(t, /Version: earlier A1, revised A2, or the A1 refinements A3 and A4\./);
+});
+
+test('the TEX-842 checks fail for the intended reason on broken copies of the real files', () => {
+  const a3 = read(ICONS.A3); const a4 = read(ICONS.A4);
+  const stem3 = '<rect x="8" y="6" width="6" height="20" fill="#ffffff"/>';
+  const bar3 = '<rect x="4" y="6" width="14" height="6" fill="#ffffff"/>';
+  const spark4 = '<rect x="24" y="4" width="4" height="4" fill="#ffbf47"/>';
+  for (const [s, part] of [[a3, stem3], [a3, bar3], [a4, spark4]]) { assert.ok(s.includes(part)); }
+  const icons = {
+    'A3 with an A2-style notch cut into the stem': [a3.replace(stem3, stem3 + '<rect x="10" y="16" width="4" height="6" fill="#0b5cad"/>'), /notch or extra shape/],
+    'A3 crossbar back to A1 width (gap 2 units)': [a3.replace(bar3, '<rect x="4" y="6" width="16" height="6" fill="#ffffff"/>'), /spark gap 2 units/],
+    'A3 stem off-centre': [a3.replace(stem3, '<rect x="6" y="6" width="6" height="20" fill="#ffffff"/>'), /not centred under the crossbar/],
+    'A4 spark moved below the crossbar (A2 placement)': [a4.replace(spark4, '<rect x="24" y="16" width="4" height="4" fill="#ffbf47"/>'), /not level with the crossbar/],
+    'A4 spark stretched into a bar': [a4.replace(spark4, '<rect x="24" y="4" width="4" height="6" fill="#ffbf47"/>'), /not a square/],
+    'A4 extra white block beside the stem': [a4.replace(spark4, spark4 + '<rect x="16" y="20" width="4" height="4" fill="#ffffff"/>'), /notch or extra shape/]
+  };
+  for (const [what, [bad, why]] of Object.entries(icons)) {
+    assert.notEqual(bad, what.startsWith('A3') ? a3 : a4, what + ' changed the icon');
+    const problems = refinementProblems(bad);
+    assert.ok(problems.some((p) => why.test(p)), `${what}: ${problems.join('; ') || 'no problem found'}`);
+  }
+  const html = read(PREVIEW);
+  checkRefinements(html);
+  const a4tag16 = '<img class="exact" src="brand/texytechy-icon-a4.svg" width="16" height="16" alt="Refined A4 icon, exactly 16 px, dark background">';
+  const pages = {
+    'A4 16 px removed from the dark comparison': [html.replace(a4tag16, ''), /rc dark A4 16/],
+    'A3 design note heading removed': [html.replace('<strong>Design note (changes versus A1).</strong> A3', '<strong>Note.</strong> A3'), /A3 design note/],
+    'A3 note states a wrong stem width': [html.replace('The stem is 6 units wide instead of 8', 'The stem is 4 units wide instead of 8'), /A3 note: stem width/],
+    'A4 note states a wrong wordmark size': [html.replace('font size 32 instead of 30', 'font size 34 instead of 30'), /A4 note: wordmark/],
+    'A3 section moved after A2': [(() => { const s = elementById(html, 'concept-a3'); const h = html.slice(0, s.start) + html.slice(s.end); return h.replace('</main>', s.outer + '</main>'); })(), /id="concept-a3".* ends before .*id="concept-a4"|id="concept-b".* ends before .*id="concept-a3"/],
+    'page favicon switched to A3': [html.replace('href="brand/texytechy-icon.svg">', 'href="brand/texytechy-icon-a3.svg">'), /A1 stays the page favicon/]
+  };
+  for (const [what, [bad, why]] of Object.entries(pages)) {
+    assert.notEqual(bad, html, what + ' changed the page');
+    assert.throws(() => checkRefinements(bad), (e) => { assert.match(e.message, why, what); return true; }, what);
   }
 });

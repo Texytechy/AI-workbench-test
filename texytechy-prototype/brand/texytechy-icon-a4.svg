@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="title">
+  <title id="title">Texytechy icon, concept A refined (A4, taller Spark T with compact spark)</title>
+  <!-- Original Texytechy artwork. Refinement of A1 (TEX-842). Changes versus A1: the T is 4 units taller (crossbar moved up 2 units, foot down 2 units) with the same 16-unit crossbar and 8-unit stem; spark 6 to 4 units square, top-aligned with the crossbar, gap from the crossbar 2 to 4 units (1 px to 2 px at 16 px). Wordmark: size 30 to 32, textLength 160 to 172, start x 80 to 76. 32-unit grid; every edge is on an even unit so it lands on whole pixels at 16 px and 32 px. -->
+  <rect width="32" height="32" rx="7" fill="#0b5cad"/>
+  <rect x="4" y="4" width="16" height="6" fill="#ffffff"/>
+  <rect x="8" y="4" width="8" height="24" fill="#ffffff"/>
+  <rect x="24" y="4" width="4" height="4" fill="#ffbf47"/>
+</svg>
