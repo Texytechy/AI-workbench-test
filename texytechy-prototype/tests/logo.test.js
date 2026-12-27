@@ -1,0 +1,259 @@
+'use strict';
+// TEX-823: static checks for the logo/icon SVG files in brand/ and the
+// preview page logo-preview.html. Built-in modules only. These checks read
+// the files as text; they do not render anything (see the PR for the
+// separate raster/browser evidence and its limits).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const PREVIEW = 'logo-preview.html';
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const ICONS = { A: 'brand/texytechy-icon.svg', B: 'brand/texytechy-icon-b.svg' };
+const LOGOS = {
+  A: { light: 'brand/texytechy-logo.svg', dark: 'brand/texytechy-logo-dark.svg' },
+  B: { light: 'brand/texytechy-logo-b.svg', dark: 'brand/texytechy-logo-b-dark.svg' }
+};
+const SVGS = fs.readdirSync(path.join(ROOT, 'brand')).filter((f) => f.endsWith('.svg')).map((f) => 'brand/' + f).sort();
+const ALLOWED_ELEMENTS = new Set(['svg', 'title', 'desc', 'g', 'rect', 'path', 'circle', 'text', 'tspan']);
+const PALETTE = { ink: '#14213d', brand: '#0b5cad', amber: '#ffbf47', white: '#ffffff', sky: '#8cc0ff' };
+const DARK_BG = '#14213d';
+const LIGHT_BG = '#ffffff';
+const WIDE_FONT_EM = 5.6;
+
+// ---------- A small, strict XML well-formedness parser ----------
+// Supports what these hand-written files use: elements, double-quoted
+// attributes, text, comments and the five predefined entities. Anything
+// else (DOCTYPE, CDATA, processing instructions, unquoted attributes,
+// stray '<' or '&') is rejected, which is stricter than XML requires.
+function parseXml(src) {
+  const root = { name: '#document', attrs: {}, children: [] };
+  const stack = [root];
+  let i = 0;
+  const textCheck = (t, where) => {
+    if (/&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(t)) { throw new Error('bare & in ' + where); }
+    if (t.includes('>') && where === 'attribute') { throw new Error('> in attribute'); }
+  };
+  while (i < src.length) {
+    if (src.startsWith('<!--', i)) {
+      const end = src.indexOf('-->', i + 4);
+      if (end < 0) { throw new Error('unclosed comment'); }
+      if (src.slice(i + 4, end).includes('--')) { throw new Error('-- inside comment'); }
+      i = end + 3;
+      continue;
+    }
+    if (src[i] === '<') {
+      const close = /^<\/([A-Za-z_][\w.:-]*)\s*>/.exec(src.slice(i));
+      if (close) {
+        const top = stack.pop();
+        if (!top || top.name !== close[1]) { throw new Error(`mismatched </${close[1]}> (open: ${top && top.name})`); }
+        i += close[0].length;
+        continue;
+      }
+      const open = /^<([A-Za-z_][\w.:-]*)((?:\s+[A-Za-z_][\w.:-]*\s*=\s*"[^"<]*")*)\s*(\/?)>/.exec(src.slice(i));
+      if (!open) { throw new Error('malformed markup at offset ' + i + ': ' + src.slice(i, i + 30)); }
+      const attrs = {};
+      for (const m of open[2].matchAll(/([A-Za-z_][\w.:-]*)\s*=\s*"([^"]*)"/g)) {
+        if (Object.prototype.hasOwnProperty.call(attrs, m[1])) { throw new Error('duplicate attribute ' + m[1]); }
+        textCheck(m[2], 'attribute');
+        attrs[m[1]] = m[2];
+      }
+      const el = { name: open[1], attrs, children: [], text: '' };
+      stack[stack.length - 1].children.push(el);
+      if (!open[3]) { stack.push(el); }
+      i += open[0].length;
+      continue;
+    }
+    const next = src.indexOf('<', i);
+    const t = src.slice(i, next < 0 ? src.length : next);
+    textCheck(t, 'text');
+    if (t.trim()) {
+      if (stack.length === 1) { throw new Error('text outside the root element'); }
+      stack[stack.length - 1].text += t;
+    }
+    i = next < 0 ? src.length : next;
+  }
+  if (stack.length !== 1) { throw new Error('unclosed <' + stack[stack.length - 1].name + '>'); }
+  if (root.children.length !== 1) { throw new Error('expected exactly one root element, found ' + root.children.length); }
+  return root.children[0];
+}
+
+const walk = (el, fn) => { fn(el); el.children.forEach((c) => walk(c, fn)); };
+const all = (el) => { const out = []; walk(el, (e) => out.push(e)); return out; };
+const shapes = (el) => all(el).filter((e) => e.name === 'rect').map((e) => JSON.stringify(e.attrs));
+
+// ---------- Colour maths (WCAG 2.x relative luminance) ----------
+function luminance(hex) {
+  const v = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test('the parser rejects broken markup (so the validity checks can fail)', () => {
+  assert.throws(() => parseXml('<svg><rect></svg>'), /mismatched/);
+  assert.throws(() => parseXml('<svg><rect/>'), /unclosed/);
+  assert.throws(() => parseXml('<svg a=1/>'), /malformed/);
+  assert.throws(() => parseXml('<svg a="1" a="2"/>'), /duplicate/);
+  assert.throws(() => parseXml('<svg>R & D</svg>'), /bare &/);
+  assert.throws(() => parseXml('<svg/><svg/>'), /exactly one root/);
+  assert.equal(parseXml('<svg><title>R &amp; D</title></svg>').children[0].text, 'R &amp; D');
+  assert.equal(contrast('#000000', '#ffffff').toFixed(1), '21.0');
+});
+
+test('brand/ holds exactly the six expected SVG files', () => {
+  assert.deepEqual(SVGS, [ICONS.A, ICONS.B, LOGOS.A.light, LOGOS.A.dark, LOGOS.B.light, LOGOS.B.dark].sort());
+});
+
+test('every SVG is well-formed, self-contained and uses only basic shapes', () => {
+  for (const f of SVGS) {
+    const src = read(f);
+    const svg = parseXml(src);
+    assert.equal(svg.name, 'svg', f);
+    assert.equal(svg.attrs.xmlns, SVG_NS, f + ' namespace');
+    assert.match(svg.attrs.viewBox || '', /^0 0 \d+ \d+$/, f + ' viewBox');
+    assert.equal(svg.attrs.role, 'img', f + ' role');
+    const title = svg.children.find((c) => c.name === 'title');
+    assert.ok(title && /Texytechy/.test(title.text) && svg.attrs['aria-labelledby'] === title.attrs.id, f + ' accessible title');
+    for (const el of all(svg)) {
+      assert.ok(ALLOWED_ELEMENTS.has(el.name), `${f}: element <${el.name}> not allowed`);
+      for (const [k, v] of Object.entries(el.attrs)) {
+        assert.doesNotMatch(k, /^(on|href$|xlink:|style$|class$)/i, `${f}: attribute ${k}`);
+        assert.doesNotMatch(v, /url\(|javascript:|data:/i, `${f}: ${k}="${v}"`);
+      }
+    }
+    // The namespace is the only URL-like text in the file; nothing is fetched.
+    assert.deepEqual([...src.matchAll(/[a-z]+:\/\/[^"\s]*/gi)].map((m) => m[0]), [SVG_NS], f + ' URLs');
+    assert.doesNotMatch(src, /@import|@font-face|<image|<use|<script|<foreignObject|<style/i, f);
+  }
+});
+
+test('every fill is from the website palette', () => {
+  const css = read('assets/styles.css');
+  for (const [name, hex] of Object.entries({ ink: PALETTE.ink, brand: PALETTE.brand, focus: PALETTE.amber })) {
+    assert.ok(css.includes(`--${name}: ${hex};`), `styles.css still defines --${name}: ${hex}`);
+  }
+  const allowed = new Set(Object.values(PALETTE));
+  for (const f of SVGS) {
+    for (const el of all(parseXml(read(f)))) {
+      if (el.attrs.fill !== undefined) { assert.ok(allowed.has(el.attrs.fill), `${f}: fill ${el.attrs.fill}`); }
+      assert.equal(el.attrs.stroke, undefined, `${f}: no strokes (they blur at 16 px)`);
+    }
+  }
+});
+
+test('icons: 32-unit square, no text, every edge on whole pixels at 16 px and 32 px, mark centred', () => {
+  for (const f of Object.values(ICONS)) {
+    const svg = parseXml(read(f));
+    assert.equal(svg.attrs.viewBox, '0 0 32 32', f);
+    assert.equal(svg.attrs.width, '32', f);
+    assert.equal(svg.attrs.height, '32', f);
+    const els = all(svg);
+    assert.ok(!els.some((e) => e.name === 'text' || e.name === 'tspan'), f + ' has no font-dependent text');
+    const rects = els.filter((e) => e.name === 'rect');
+    const [tile, ...marks] = rects;
+    assert.deepEqual([tile.attrs.width, tile.attrs.height, tile.attrs.x, tile.attrs.y], ['32', '32', undefined, undefined], f + ' full tile first');
+    let minX = 32; let maxX = 0; let minY = 32; let maxY = 0;
+    for (const r of marks) {
+      const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((k) => Number(r.attrs[k]));
+      for (const v of [x, y, w, h]) { assert.ok(Number.isInteger(v) && v % 2 === 0, `${f}: ${v} is an even whole unit`); }
+      assert.ok(x >= 4 && y >= 4 && x + w <= 28 && y + h <= 28, `${f}: shape inside the 4-unit safe margin`);
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x + w); minY = Math.min(minY, y); maxY = Math.max(maxY, y + h);
+      assert.ok(Math.min(w, h) >= 4, `${f}: smallest stroke is at least 2 px at 16 px`);
+    }
+    assert.ok(Math.abs((minX + maxX) / 2 - 16) <= 1 && Math.abs((minY + maxY) / 2 - 16) <= 1, `${f}: mark centred (${minX}-${maxX}, ${minY}-${maxY})`);
+    // WCAG 1.4.11: graphical parts need 3:1 against the tile.
+    for (const r of marks) { assert.ok(contrast(r.attrs.fill, tile.attrs.fill) >= 3, `${f}: ${r.attrs.fill} on ${tile.attrs.fill}`); }
+  }
+});
+
+test('each logo repeats its icon exactly and carries the "Texytechy" wordmark in readable colours', () => {
+  for (const [variant, files] of Object.entries(LOGOS)) {
+    const iconShapes = shapes(parseXml(read(ICONS[variant])));
+    for (const [mode, f] of Object.entries(files)) {
+      const svg = parseXml(read(f));
+      assert.equal(svg.attrs.viewBox, '0 0 264 64', f);
+      const g = svg.children.find((c) => c.name === 'g');
+      assert.equal(g.attrs.transform, 'scale(2)', f);
+      assert.deepEqual(shapes(g), iconShapes, `${f} matches ${ICONS[variant]}`);
+      const text = svg.children.find((c) => c.name === 'text');
+      assert.match(text.attrs['font-family'], /^system-ui, .*sans-serif$/, f + ' system font stack only');
+      assert.equal(text.attrs.textLength, '160', f + ' wordmark width in renderers that honour textLength');
+      // Renderers that ignore textLength draw the natural width. DejaVu Sans Bold, a wide
+      // fallback font, measured 5.6 em for "Texytechy" in the TEX-823 raster check;
+      // the wordmark must still end inside the viewBox with an 8-unit margin.
+      const fontSize = Number(text.attrs['font-size']);
+      assert.ok(Number(text.attrs.x) + Math.max(160, WIDE_FONT_EM * fontSize) <= 264 - 8, f + ' fits a wide fallback font');
+      assert.ok(Number(text.attrs.x) >= 72, f + ' gap between icon (64 units) and wordmark');
+      const spans = text.children.filter((c) => c.name === 'tspan');
+      assert.deepEqual(spans.map((s) => s.text), ['Texy', 'techy'], f);
+      const bg = mode === 'dark' ? DARK_BG : LIGHT_BG;
+      const expected = mode === 'dark' ? [PALETTE.white, PALETTE.sky] : [PALETTE.ink, PALETTE.brand];
+      assert.deepEqual(spans.map((s) => s.attrs.fill), expected, f + ' wordmark colours');
+      for (const s of spans) { assert.ok(contrast(s.attrs.fill, bg) >= 4.5, `${f}: ${s.attrs.fill} on ${bg} = ${contrast(s.attrs.fill, bg).toFixed(2)}`); }
+    }
+  }
+});
+
+test('preview page: favicon, relative local references only, and every SVG shown', () => {
+  const html = read(PREVIEW);
+  assert.match(html, /^<!DOCTYPE html>/);
+  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="brand\/texytechy-icon\.svg">/);
+  const refs = [...html.matchAll(/\b(?:href|src)="([^"]*)"/g)].map((m) => m[1]);
+  assert.ok(refs.length > 20, 'found references');
+  for (const ref of refs) {
+    if (ref.startsWith('#')) { assert.ok(html.includes(`id="${ref.slice(1)}"`), 'anchor ' + ref); continue; }
+    assert.doesNotMatch(ref, /^([a-z][a-z0-9+.-]*:|\/)/i, ref + ' must be a relative path');
+    assert.doesNotMatch(ref, /\.\./, ref + ' stays inside texytechy-prototype/');
+    assert.ok(fs.existsSync(path.join(ROOT, ref)), ref + ' exists');
+  }
+  for (const f of SVGS) { assert.ok(refs.includes(f), f + ' is shown on the preview page'); }
+  assert.doesNotMatch(html, /[a-z]+:\/\//i, 'no absolute URLs anywhere in the page');
+  assert.doesNotMatch(html, /<script|<style|\sstyle="|<iframe|<object|<embed|<form|@import/i, 'no scripts, inline styles, frames or forms');
+  for (const d of ["default-src 'self'", "script-src 'none'", "connect-src 'none'", "font-src 'none'", "img-src 'self'", "form-action 'none'"]) {
+    assert.ok(html.includes(d), 'CSP ' + d);
+  }
+  for (const img of html.matchAll(/<img\b[^>]*>/g)) { assert.match(img[0], /\salt="[^"]*"/, 'alt on ' + img[0]); }
+});
+
+test('preview page: each concept shows logo and icon large and small, on light and dark, and the icon at exactly 16 and 32 px', () => {
+  const html = read(PREVIEW);
+  const panel = (id) => { const s = html.indexOf(`id="${id}"`); assert.ok(s > 0, id); return html.slice(s, html.indexOf('</ul>', s)); };
+  for (const [variant, files] of Object.entries(LOGOS)) {
+    for (const mode of ['light', 'dark']) {
+      const p = panel(`${variant.toLowerCase()}-${mode}`);
+      const logo = files[mode];
+      assert.ok(p.includes(`class="logo-large" src="${logo}" width="528" height="128"`), `${variant} ${mode} large logo`);
+      assert.ok(p.includes(`class="logo-small" src="${logo}" width="132" height="32"`), `${variant} ${mode} small logo`);
+      for (const size of [128, 64]) { assert.ok(p.includes(`src="${ICONS[variant]}" width="${size}" height="${size}"`), `${variant} ${mode} icon ${size}`); }
+      for (const size of [32, 16]) { assert.ok(p.includes(`class="exact" src="${ICONS[variant]}" width="${size}" height="${size}"`), `${variant} ${mode} exact icon ${size}`); }
+    }
+  }
+  // The page styles never resize the exact-size icons.
+  const css = read('brand/logo-preview.css') + read('assets/styles.css');
+  assert.doesNotMatch(css, /\.exact\b/, 'no CSS rule targets .exact');
+  assert.doesNotMatch(css, /(^|[\s,}])img\s*\{[^}]*(width|height)/, 'no global img sizing rule');
+  assert.doesNotMatch(css, /\.icon-sizes img\s*\{[^}]*(width|height)/, 'icon list does not resize images');
+  assert.doesNotMatch(read('brand/logo-preview.css'), /url\(|@import|@font-face/i, 'preview CSS loads nothing');
+});
+
+test('preview page explains meaning and lists the CEO choices without claiming trademark clearance', () => {
+  const t = read(PREVIEW).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.equal((t.match(/Meaning\./g) || []).length, 2, 'a meaning paragraph per concept');
+  for (const w of ['Concept: A', 'Palette:', 'Wordmark:', 'Adoption:', 'Trademark:']) { assert.ok(t.includes(w), w); }
+  assert.match(t, /No trademark search or clearance has been done/);
+  assert.doesNotMatch(t, /\b(trademark (is )?cleared|registered trademark|®|™)/i);
+});
+
+test('the website pages stay unchanged in this task: none links the preview or an icon', () => {
+  for (const f of fs.readdirSync(ROOT).filter((n) => n.endsWith('.html') && n !== PREVIEW)) {
+    const html = read(f);
+    assert.doesNotMatch(html, /logo-preview\.html|brand\//, f);
+  }
+});
