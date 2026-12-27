@@ -1,5 +1,5 @@
 'use strict';
-// TEX-823: static checks for the logo/icon SVG files in brand/ and the
+// TEX-823 (+ TEX-833 revised concept A2): static checks for the logo/icon SVG files in brand/ and the
 // preview page logo-preview.html. Built-in modules only. These checks read
 // the files as text; they do not render anything (see the PR for the
 // separate raster/browser evidence and its limits).
@@ -12,9 +12,10 @@ const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const PREVIEW = 'logo-preview.html';
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const ICONS = { A: 'brand/texytechy-icon.svg', B: 'brand/texytechy-icon-b.svg' };
+const ICONS = { A: 'brand/texytechy-icon.svg', A2: 'brand/texytechy-icon-a2.svg', B: 'brand/texytechy-icon-b.svg' };
 const LOGOS = {
   A: { light: 'brand/texytechy-logo.svg', dark: 'brand/texytechy-logo-dark.svg' },
+  A2: { light: 'brand/texytechy-logo-a2.svg', dark: 'brand/texytechy-logo-a2-dark.svg' },
   B: { light: 'brand/texytechy-logo-b.svg', dark: 'brand/texytechy-logo-b-dark.svg' }
 };
 const SVGS = fs.readdirSync(path.join(ROOT, 'brand')).filter((f) => f.endsWith('.svg')).map((f) => 'brand/' + f).sort();
@@ -107,8 +108,8 @@ test('the parser rejects broken markup (so the validity checks can fail)', () =>
   assert.equal(contrast('#000000', '#ffffff').toFixed(1), '21.0');
 });
 
-test('brand/ holds exactly the six expected SVG files', () => {
-  assert.deepEqual(SVGS, [ICONS.A, ICONS.B, LOGOS.A.light, LOGOS.A.dark, LOGOS.B.light, LOGOS.B.dark].sort());
+test('brand/ holds exactly the nine expected SVG files', () => {
+  assert.deepEqual(SVGS, [ICONS.A, ICONS.A2, ICONS.B, LOGOS.A.light, LOGOS.A.dark, LOGOS.A2.light, LOGOS.A2.dark, LOGOS.B.light, LOGOS.B.dark].sort());
 });
 
 test('every SVG is well-formed, self-contained and uses only basic shapes', () => {
@@ -309,7 +310,7 @@ test('preview page: each concept shows logo and icon large and small, on light a
 
 test('preview page explains meaning and lists the CEO choices without claiming trademark clearance', () => {
   const t = read(PREVIEW).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  assert.equal((t.match(/Meaning\./g) || []).length, 2, 'a meaning paragraph per concept');
+  assert.equal((t.match(/Meaning\./g) || []).length, 3, 'a meaning paragraph per concept version (A1, A2, B)');
   for (const w of ['Concept: A', 'Palette:', 'Wordmark:', 'Adoption:', 'Trademark:']) { assert.ok(t.includes(w), w); }
   assert.match(t, /No trademark search or clearance has been done/);
   assert.doesNotMatch(t, /\b(trademark (is )?cleared|registered trademark|®|™)/i);
@@ -320,4 +321,103 @@ test('the website pages stay unchanged in this task: none links the preview or a
     const html = read(f);
     assert.doesNotMatch(html, /logo-preview\.html|brand\//, f);
   }
+});
+
+// ---------- TEX-833: earlier A1 kept unchanged, revised A2 compared with it ----------
+
+// The 32x32 unit grid an icon paints: the fill of the last rect covering each
+// unit cell, or null outside the marks. The tile (first rect) is 'tile'.
+function paint(svgSrc) {
+  const [tile, ...marks] = all(parseXml(svgSrc)).filter((e) => e.name === 'rect');
+  const grid = Array.from({ length: 32 }, () => Array(32).fill('tile'));
+  for (const r of marks) {
+    const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((k) => Number(r.attrs[k]));
+    for (let j = y; j < y + h; j++) { for (let i = x; i < x + w; i++) { grid[j][i] = r.attrs.fill; } }
+  }
+  assert.equal(tile.attrs.fill, PALETTE.brand, 'concept A tile is brand blue');
+  return grid;
+}
+const bbox = (grid, fill) => {
+  let x0 = 32; let y0 = 32; let x1 = -1; let y1 = -1;
+  grid.forEach((row, y) => row.forEach((c, x) => { if (c === fill) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1); } }));
+  return { x0, y0, x1, y1 };
+};
+
+test('earlier concept A (A1) artwork is unchanged: exact shapes of the TEX-823 icon', () => {
+  assert.deepEqual(shapes(parseXml(read(ICONS.A))), [
+    '{"width":"32","height":"32","rx":"7","fill":"#0b5cad"}',
+    '{"x":"4","y":"6","width":"16","height":"6","fill":"#ffffff"}',
+    '{"x":"8","y":"6","width":"8","height":"20","fill":"#ffffff"}',
+    '{"x":"22","y":"6","width":"6","height":"6","fill":"#ffbf47"}'
+  ]);
+  for (const f of Object.values(LOGOS.A)) { assert.match(read(f), /concept A \(Spark T\)/, f + ' keeps its A1 title'); }
+});
+
+// Checks the two TEX-833 changes on the painted grid. Returns problems found.
+function a2Problems(svgSrc) {
+  const g = paint(svgSrc);
+  const out = [];
+  const spark = bbox(g, PALETTE.amber);
+  const white = bbox(g, PALETTE.white);
+  // Crossbar: the top white rows; stem: white columns below the crossbar.
+  let barBottom = white.y0; while (barBottom < 32 && g[barBottom][white.x0] === PALETTE.white) { barBottom++; }
+  const stemRow = g[white.y1 - 1];
+  const stemX0 = stemRow.indexOf(PALETTE.white); const stemX1 = stemRow.lastIndexOf(PALETTE.white) + 1;
+  // 1. Notch: rows between crossbar and foot where the stem's right side is tile colour, with full stem above and below.
+  const notchRows = [];
+  for (let y = barBottom; y < white.y1; y++) {
+    const row = g[y].slice(stemX0, stemX1);
+    if (row[0] === PALETTE.white && row[row.length - 1] === 'tile') { notchRows.push(y); }
+  }
+  if (notchRows.length < 4) { out.push('stem has no notch at least 4 units (2 px at 16 px) tall'); }
+  const notchDepth = notchRows.length ? g[notchRows[0]].slice(stemX0, stemX1).filter((c) => c === 'tile').length : 0;
+  if (notchDepth < 4 || notchDepth > stemX1 - stemX0 - 4) { out.push(`notch depth ${notchDepth} must be 4 units and leave at least 4 units of stem`); }
+  if (notchRows.length && (notchRows[0] <= barBottom || notchRows[notchRows.length - 1] >= white.y1 - 1)) { out.push('stem must continue above and below the notch'); }
+  // 2. Spark: not a top-right corner badge. Below the crossbar, level with the notch, separated from the T.
+  if (spark.x1 < 0) { out.push('no amber spark'); return out; }
+  if (spark.y0 < barBottom + 2) { out.push(`spark top ${spark.y0} must be at least 2 units below the crossbar bottom ${barBottom}`); }
+  if (!notchRows.some((y) => y >= spark.y0 && y < spark.y1)) { out.push('spark must sit level with the notch'); }
+  if (spark.x0 < stemX1 + 2) { out.push('spark must be separated from the stem by at least 2 units (1 px at 16 px)'); }
+  if (spark.x1 > 28 || spark.y0 <= 6) { out.push('spark sits in the top-right badge corner'); }
+  return out;
+}
+
+test('revised A2: the stem is notched and the spark moved below the crossbar beside the notch (and A1 fails both checks)', () => {
+  assert.deepEqual(a2Problems(read(ICONS.A2)), []);
+  const a1 = a2Problems(read(ICONS.A));
+  assert.ok(a1.some((p) => /notch/.test(p)) && a1.some((p) => /spark top/.test(p)), 'the checks can fail: ' + a1.join('; '));
+  // Same tile, palette and mark size class as A1: only the two changes differ.
+  const a1g = paint(read(ICONS.A)); const a2g = paint(read(ICONS.A2));
+  const a1s = bbox(a1g, PALETTE.amber); const a2s = bbox(a2g, PALETTE.amber);
+  assert.deepEqual([a2s.x1 - a2s.x0, a2s.y1 - a2s.y0], [a1s.x1 - a1s.x0, a1s.y1 - a1s.y0], 'spark keeps its 6-unit size');
+  assert.equal(bbox(a2g, PALETTE.white).y0, bbox(a1g, PALETTE.white).y0, 'crossbar top unchanged');
+  assert.equal(bbox(a2g, PALETTE.white).y1, bbox(a1g, PALETTE.white).y1, 'stem foot unchanged');
+});
+
+test('preview page labels earlier A1 and revised A2, explains both changes and compares them at exactly 16 and 32 px on light and dark', () => {
+  const html = read(PREVIEW);
+  const text = (s) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(text(html), /Concept A, earlier version \(A1\)/);
+  assert.match(text(html), /Concept A, revised version \(A2\)/);
+  const a2 = text(html.slice(html.indexOf('id="concept-a2"'), html.indexOf('id="favicon-compare"')));
+  assert.match(a2, /Notched stem\./);
+  assert.match(a2, /Spark moved down beside the notch\./);
+  assert.match(a2, /notification badge/);
+  for (const mode of ['light', 'dark']) {
+    const s = html.indexOf(`id="cmp-${mode}"`);
+    assert.ok(s > 0, `cmp-${mode}`);
+    assert.match(html.slice(html.lastIndexOf('<', s), s + 40), new RegExp(`class="panel ${mode}"`));
+    const p = html.slice(s, html.indexOf('</div>\n          </div>', s) > 0 ? html.indexOf('</div>\n          </div>', s) + 6 : html.length);
+    for (const [label, f, name] of [['A1', ICONS.A, 'Earlier A1'], ['A2', ICONS.A2, 'Revised A2']]) {
+      for (const size of [32, 16]) {
+        const tag = `<img class="exact" src="${f}" width="${size}" height="${size}" alt="${name} icon, exactly ${size} px, ${mode} background">`;
+        assert.equal(p.split(tag).length - 1, 1, `${mode} ${label} ${size}: ${tag}`);
+        assert.match(p, new RegExp(`${label} ${size} px`), `${mode} ${label} ${size} labelled`);
+      }
+      assert.ok(p.includes(`<div class="tab-mock"><img class="exact" src="${f}" width="16" height="16" alt="">${label} | Texytechy</div>`), `${mode} ${label} tab mock`);
+    }
+  }
+  // A2 is shown before the A1 section and before Concept B; B is still on the page.
+  assert.ok(html.indexOf('id="concept-a2"') < html.indexOf('id="concept-a"') && html.indexOf('id="concept-a"') < html.indexOf('id="concept-b"'));
+  assert.doesNotMatch(text(html), /\b(adopted as|is the official|final logo|brand launch)\b/i, 'no adoption claim');
 });

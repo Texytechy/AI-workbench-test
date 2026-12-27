@@ -48,7 +48,7 @@ node --test
 ```
 
 Node.js 20 or newer (the recorded run used v24.22.2). Only the built-in test
-runner is used; no packages. 88 tests in 9 files:
+runner is used; no packages. 91 tests in 9 files:
 
 | File | What it checks |
 |---|---|
@@ -60,7 +60,7 @@ runner is used; no packages. 88 tests in 9 files:
 | `tests/research-notes.test.js` (9) | TEX-806/TEX-807: the LOCAL CEO REVIEW section is labelled internal and is the last section inside `<main>` (every customer-copy section, including About, comes before it and nothing follows it); each of the five R&D findings shows its figure, plain-text source, retrieval date and caveat; the contractor discrepancy (TEX-796/799 versus TEX-804) is kept; no links or URL schemes in the section; no verified-cost claim; the pricing note, Demo 2 extraction cell and video recording plan are qualified; `docs/research-notes.md` holds the full source addresses only as inert code text (a checked helper rejects bare, auto-linkable URLs) and the pending decisions |
 | `tests/csv-escaping.test.js` (4) | TEX-807: the close-pack CSV writer quotes CR as well as LF, CRLF, commas and quotes; values with embedded CR, LF and CRLF round-trip through `parseCsv` as one cell, alone, in a row and inside the close pack |
 | `tests/ui-smoke.test.js` (6) | Runs the real page scripts in `node:vm` against a small hand-written DOM stub and clicks through both demos and the video page, including the reject-only duplicate view, the draft-bill heading level and the zero-revenue margin. **Not a browser:** no rendering, CSS, layout or accessibility is checked |
-| `tests/logo.test.js` (12) | TEX-823 logo prototype: a strict XML parser (with its own failure cases) checks every SVG in `brand/` is well-formed, self-contained (no scripts, links, images, styles or fonts) and uses only website palette colours; icons sit on a whole-pixel grid at 16 and 32 px, have at least one mark, are centred and meet 3:1 contrast; every SVG title has an id that aria-labelledby matches; each logo repeats its icon exactly and its wordmark meets 4.5:1 and fits a wide fallback font; `logo-preview.html` links the SVG favicon, uses only non-empty relative paths that resolve to existing files (any quote style; protocol-relative and absolute URLs rejected), puts each concept on `panel light`/`panel dark` panels whose CSS backgrounds are #ffffff/#14213d, shows each concept large/small on light/dark with the icon at exactly 16 and 32 px, and no website page links it. **Not a browser:** nothing is rendered |
+| `tests/logo.test.js` (15) | TEX-823 logo prototype (TEX-833: revised concept A2): a strict XML parser (with its own failure cases) checks every SVG in `brand/` is well-formed, self-contained (no scripts, links, images, styles or fonts) and uses only website palette colours; icons sit on a whole-pixel grid at 16 and 32 px, have at least one mark, are centred and meet 3:1 contrast; every SVG title has an id that aria-labelledby matches; each logo repeats its icon exactly and its wordmark meets 4.5:1 and fits a wide fallback font; `logo-preview.html` links the SVG favicon, uses only non-empty relative paths that resolve to existing files (any quote style; protocol-relative and absolute URLs rejected), puts each concept on `panel light`/`panel dark` panels whose CSS backgrounds are #ffffff/#14213d, shows each concept large/small on light/dark with the icon at exactly 16 and 32 px, and no website page links it. TEX-833: the earlier A1 icon keeps its exact TEX-823 shapes; on a painted 32-unit grid the revised A2 stem has a notch (at least 4 units, stem continues above and below) and the spark sits below the crossbar, level with the notch and at least 2 units from the stem (the same checks fail on A1); the page labels A1 and A2, explains both changes and shows both icons at exactly 16 and 32 px on light and dark plus mock tabs. **Not a browser:** nothing is rendered |
 
 Mutation spot-checks: approval allowed despite open exceptions plus a broken
 cost-direction rule made 9 tests fail (TEX-797). Restoring the pre-fix
@@ -179,19 +179,22 @@ docs/research-notes.md        LOCAL CEO REVIEW research notes with full sources 
 tests/                        node --test suites
 browser-check/                optional checks (need an operator-provided browser)
 evidence/                     current test output + browser UNAVAILABLE record
-logo-preview.html             TEX-823 logo/icon preview (not linked from the site)
+logo-preview.html             TEX-823/TEX-833 logo/icon preview (not linked from the site)
 brand/                        TEX-823 logo and icon SVGs + preview page CSS
 ```
 
 Regenerate the generated files with `node tools/generate-ap-fixtures.js > assets/ap-fixtures.js`
 and `node tools/export-video-scripts.js > docs/video-scripts.md`; the tests fail if either is out of date.
 
-## Logo and icon prototype (TEX-823, for CEO choice)
+## Logo and icon prototype (TEX-823, for CEO choice; Concept A revision TEX-833)
 
 Open `logo-preview.html` directly in a browser (no build, server or network).
 It shows two original concepts drawn by the team as plain SVG rectangles plus a
-system-font wordmark: **A, Spark T** (recommended, used as the page favicon)
-and **B, Step Bars**. Each is shown large and small on light and dark
+system-font wordmark: **A, Spark T** (the earlier version A1, unchanged and used
+as the page favicon, and the revised version **A2** in `brand/*-a2*.svg`, with a
+notched stem and the spark moved below the crossbar beside the notch so it does
+not read as a notification badge) and **B, Step Bars**. A separate section
+compares A1 and A2 at exactly 16 and 32 px on light and dark backgrounds. Each is shown large and small on light and dark
 backgrounds, with the icon at exactly 16 and 32 px. The files are in `brand/`.
 No website page links them yet; adoption, palette and wordmark are CEO choices
 listed on the page. No trademark search or clearance has been done.

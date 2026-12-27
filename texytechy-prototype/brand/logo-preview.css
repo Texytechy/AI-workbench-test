@@ -49,3 +49,7 @@
 .chip.sky { background: #8cc0ff; }
 
 .choices li { margin-bottom: 0.4rem; }
+
+/* TEX-833: earlier A1 versus revised A2 comparison. */
+.tab-mock + .tab-mock { margin-left: 0.5rem; }
+.changes li { margin-bottom: 0.4rem; }
