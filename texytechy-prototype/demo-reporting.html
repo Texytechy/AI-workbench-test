@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'; media-src 'none'">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Demo 1: Month-end reporting (FICTIONAL) | Texytechy Ventures LLC (prototype)</title>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script src="assets/ui.js"></script>
+  <script src="assets/reporting.js"></script>
+  <script src="assets/reporting-data.js"></script>
+  <script src="assets/reporting-ui.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="prototype-banner" role="note">Local prototype for internal review. Not a published website. Services, prices and outcomes described are proposals; all demo data is FICTIONAL.</div>
+    <div class="container">
+      <a class="brand" href="index.html">Texy<span>techy</span></a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="finance-ops.html">AI Finance &amp; Ops service</a></li>
+          <li><a href="demo-reporting.html" aria-current="page">Demo 1: Month-end reporting</a></li>
+          <li><a href="demo-ap.html">Demo 2: AP exceptions</a></li>
+          <li><a href="video.html">Demo video scripts</a></li>
+          <li><a href="custom-software.html">Custom Software</a></li>
+          <li><a href="how-we-work.html">How we work</a></li>
+          <li><a href="contact.html">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="container">
+      <h1>Demo 1: Automated month-end management reporting <span class="tag-fictional">FICTIONAL</span></h1>
+
+      <div class="fictional-banner" role="note">
+        <strong>FICTIONAL DEMO DATA.</strong>
+        <p><span id="company-name">Example Services LLC (FICTIONAL)</span>, <span id="period-name">November 2026</span>. The company, accounts and amounts are invented and are not business results.</p>
+        <p>Everything runs in this browser tab. No accounting system, Power BI, AI model or other service is connected or called, and nothing is saved or sent.</p>
+      </div>
+
+      <noscript><p class="note">This interactive demo needs JavaScript. The inputs and the simulated steps are described below and in the README.</p></noscript>
+
+      <section aria-labelledby="real-title">
+        <h2 id="real-title">What is real and what is simulated</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="What is real and what is simulated in Demo 1">
+          <table>
+            <caption>Pipeline stages in this demo</caption>
+            <thead><tr><th scope="col">Stage</th><th scope="col">In this demo</th><th scope="col">In a real build (proposed)</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">1. Ingest</th><td>SIMULATED: reads a CSV export embedded in the page. No upload or connection.</td><td>Scheduled export from the client's accounting system or workbook.</td></tr>
+              <tr><th scope="row">2. Normalize</th><td>Real deterministic code: maps GL accounts to report lines.</td><td>Same, with the client's agreed mapping.</td></tr>
+              <tr><th scope="row">3. Variance</th><td>Real deterministic calculations in whole cents.</td><td>Same.</td></tr>
+              <tr><th scope="row">4. Draft commentary</th><td>SIMULATED AI DRAFT: fixed templates, no model. A person validates each item.</td><td>Draft from an approved AI provider, always validated by a person.</td></tr>
+              <tr><th scope="row">5. Dashboard</th><td>Local HTML mock representing the planned Power BI output.</td><td>Power BI report, if the client approves it.</td></tr>
+              <tr><th scope="row">6. Close pack</th><td>Local preview and a CSV file generated in this tab.</td><td>Close pack in the client's agreed format for sign-off.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="inputs-title">
+        <h2 id="inputs-title">Inputs and assumptions</h2>
+        <p>Input: <span id="input-source">(loading)</span></p>
+        <details>
+          <summary>Show the raw workbook export (FICTIONAL CSV)</summary>
+          <pre id="input-csv" tabindex="0"></pre>
+        </details>
+        <div id="assumptions"></div>
+        <details>
+          <summary>Show the GL account mapping</summary>
+          <div id="input-mapping"></div>
+        </details>
+      </section>
+
+      <section aria-labelledby="pipeline-title">
+        <h2 id="pipeline-title">Run the pipeline (simulated)</h2>
+        <ol class="pipeline" id="steps">
+          <li id="step-ingest">Ingest: <span id="status-ingest">Waiting</span></li>
+          <li id="step-normalize">Normalize: <span id="status-normalize">Waiting</span></li>
+          <li id="step-variance">Variance: <span id="status-variance">Waiting</span></li>
+          <li id="step-draft">Draft commentary: <span id="status-draft">Waiting</span></li>
+          <li id="step-dashboard">Dashboard: <span id="status-dashboard">Waiting</span></li>
+          <li id="step-closepack">Close pack: <span id="status-closepack">Waiting</span></li>
+        </ol>
+        <p class="cta-row">
+          <button type="button" class="button" id="run-next">Run next step</button>
+          <button type="button" class="button secondary" id="run-all">Run all steps</button>
+          <button type="button" class="button secondary" id="reset">Reset demo</button>
+        </p>
+        <p class="live-status" id="live-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="out-ingest" aria-labelledby="h-ingest" hidden><h2 id="h-ingest">1. Ingest (simulated)</h2><div id="body-ingest"></div></section>
+      <section id="out-normalize" aria-labelledby="h-normalize" hidden><h2 id="h-normalize">2. Normalize</h2><div id="body-normalize"></div></section>
+      <section id="out-variance" aria-labelledby="h-variance" hidden><h2 id="h-variance">3. Variance</h2><div id="body-variance"></div></section>
+      <section id="out-draft" aria-labelledby="h-draft" hidden><h2 id="h-draft">4. Draft commentary (SIMULATED AI DRAFT, needs human validation)</h2><div id="body-draft"></div></section>
+      <section id="out-dashboard" aria-labelledby="h-dashboard" hidden><h2 id="h-dashboard">5. Dashboard (local mock of planned Power BI output)</h2><div id="body-dashboard"></div></section>
+      <section id="out-closepack" aria-labelledby="h-closepack" hidden><h2 id="h-closepack">6. Monthly close pack (preview and local export)</h2><div id="body-closepack"></div></section>
+
+      <p><a class="button secondary" href="finance-ops.html">Back to the service page</a></p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Texytechy Ventures LLC &middot; Texas-registered technology company.</p>
+      <p>Prototype for internal review only. Nothing on this site submits, stores or sends data, and it has no analytics or trackers. Demos use FICTIONAL data (Example Services LLC) and run only in your browser.</p>
+    </div>
+  </footer>
+</body>
+</html>
