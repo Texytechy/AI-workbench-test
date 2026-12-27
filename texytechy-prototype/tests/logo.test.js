@@ -120,7 +120,10 @@ test('every SVG is well-formed, self-contained and uses only basic shapes', () =
     assert.match(svg.attrs.viewBox || '', /^0 0 \d+ \d+$/, f + ' viewBox');
     assert.equal(svg.attrs.role, 'img', f + ' role');
     const title = svg.children.find((c) => c.name === 'title');
-    assert.ok(title && /Texytechy/.test(title.text) && svg.attrs['aria-labelledby'] === title.attrs.id, f + ' accessible title');
+    assert.ok(title && /Texytechy/.test(title.text), f + ' has a <title> naming Texytechy');
+    assert.equal(typeof title.attrs.id, 'string', f + ' <title> has an id');
+    assert.match(title.attrs.id, /^[A-Za-z_][\w.-]*$/, f + ' <title> id is a non-empty name');
+    assert.equal(svg.attrs['aria-labelledby'], title.attrs.id, f + ' aria-labelledby points at the <title> id');
     for (const el of all(svg)) {
       assert.ok(ALLOWED_ELEMENTS.has(el.name), `${f}: element <${el.name}> not allowed`);
       for (const [k, v] of Object.entries(el.attrs)) {
@@ -158,6 +161,8 @@ test('icons: 32-unit square, no text, every edge on whole pixels at 16 px and 32
     assert.ok(!els.some((e) => e.name === 'text' || e.name === 'tspan'), f + ' has no font-dependent text');
     const rects = els.filter((e) => e.name === 'rect');
     const [tile, ...marks] = rects;
+    assert.ok(tile, f + ' has a background tile');
+    assert.ok(marks.length > 0, f + ' has at least one mark shape on the tile');
     assert.deepEqual([tile.attrs.width, tile.attrs.height, tile.attrs.x, tile.attrs.y], ['32', '32', undefined, undefined], f + ' full tile first');
     let minX = 32; let maxX = 0; let minY = 32; let maxY = 0;
     for (const r of marks) {
@@ -167,6 +172,7 @@ test('icons: 32-unit square, no text, every edge on whole pixels at 16 px and 32
       minX = Math.min(minX, x); maxX = Math.max(maxX, x + w); minY = Math.min(minY, y); maxY = Math.max(maxY, y + h);
       assert.ok(Math.min(w, h) >= 4, `${f}: smallest stroke is at least 2 px at 16 px`);
     }
+    assert.ok(minX < maxX && minY < maxY, `${f}: marks span a non-empty area (${minX}-${maxX}, ${minY}-${maxY})`);
     assert.ok(Math.abs((minX + maxX) / 2 - 16) <= 1 && Math.abs((minY + maxY) / 2 - 16) <= 1, `${f}: mark centred (${minX}-${maxX}, ${minY}-${maxY})`);
     // WCAG 1.4.11: graphical parts need 3:1 against the tile.
     for (const r of marks) { assert.ok(contrast(r.attrs.fill, tile.attrs.fill) >= 3, `${f}: ${r.attrs.fill} on ${tile.attrs.fill}`); }
@@ -201,18 +207,47 @@ test('each logo repeats its icon exactly and carries the "Texytechy" wordmark in
   }
 });
 
+// Every href/src value in the page, in double quotes, single quotes or unquoted.
+function pageRefs(html) {
+  return [...html.matchAll(/\s(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi)]
+    .map((m) => (m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3]));
+}
+// A reference must be a non-empty in-page anchor that exists, or a non-empty
+// relative path inside texytechy-prototype/ that names an existing file.
+function checkRef(html, ref) {
+  assert.ok(ref.trim().length > 0, 'empty href/src');
+  assert.equal(ref, ref.trim(), `"${ref}" has surrounding spaces`);
+  assert.doesNotMatch(ref, /^\/\/|^\\\\|^[\\/]{2}/, ref + ' is protocol-relative (outside origin)');
+  if (ref.startsWith('#')) {
+    assert.ok(ref.length > 1 && html.includes(`id="${ref.slice(1)}"`), 'anchor ' + ref);
+    return;
+  }
+  assert.doesNotMatch(ref, /^([a-z][a-z0-9+.-]*:|[\\/])/i, ref + ' must be a relative path');
+  assert.doesNotMatch(ref, /\.\./, ref + ' stays inside texytechy-prototype/');
+  assert.doesNotMatch(ref, /[?#\\]/, ref + ' is a plain file path');
+  const target = path.join(ROOT, ref);
+  assert.ok(fs.existsSync(target) && fs.statSync(target).isFile(), ref + ' is an existing file');
+}
+
+test('the reference checker rejects empty, directory, protocol-relative and single-quoted external references', () => {
+  const html = '<p id="x"></p>';
+  for (const bad of ['', ' ', '#', '#nope', '.', 'brand', 'brand/', '//cdn.example.test/a.svg', '\\\\host\\a.svg', 'https://example.test/a.svg', '/brand/texytechy-icon.svg', '../README.md', 'brand/missing.svg']) {
+    assert.throws(() => checkRef(html, bad), Error, JSON.stringify(bad));
+  }
+  checkRef(html, '#x');
+  checkRef(html, 'brand/texytechy-icon.svg');
+  assert.deepEqual(pageRefs(`<img src='//cdn.example.test/a.svg'><a href="">x</a><img src=brand/x.svg><link HREF = 'a.css'>`),
+    ['//cdn.example.test/a.svg', '', 'brand/x.svg', 'a.css']);
+});
+
 test('preview page: favicon, relative local references only, and every SVG shown', () => {
   const html = read(PREVIEW);
   assert.match(html, /^<!DOCTYPE html>/);
   assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="brand\/texytechy-icon\.svg">/);
-  const refs = [...html.matchAll(/\b(?:href|src)="([^"]*)"/g)].map((m) => m[1]);
+  const refs = pageRefs(html);
   assert.ok(refs.length > 20, 'found references');
-  for (const ref of refs) {
-    if (ref.startsWith('#')) { assert.ok(html.includes(`id="${ref.slice(1)}"`), 'anchor ' + ref); continue; }
-    assert.doesNotMatch(ref, /^([a-z][a-z0-9+.-]*:|\/)/i, ref + ' must be a relative path');
-    assert.doesNotMatch(ref, /\.\./, ref + ' stays inside texytechy-prototype/');
-    assert.ok(fs.existsSync(path.join(ROOT, ref)), ref + ' exists');
-  }
+  for (const ref of refs) { checkRef(html, ref); }
+  assert.doesNotMatch(html, /\ssrcset\s*=/i, 'no srcset (its URLs are not checked here)');
   for (const f of SVGS) { assert.ok(refs.includes(f), f + ' is shown on the preview page'); }
   assert.doesNotMatch(html, /[a-z]+:\/\//i, 'no absolute URLs anywhere in the page');
   assert.doesNotMatch(html, /<script|<style|\sstyle="|<iframe|<object|<embed|<form|@import/i, 'no scripts, inline styles, frames or forms');
@@ -222,12 +257,35 @@ test('preview page: favicon, relative local references only, and every SVG shown
   for (const img of html.matchAll(/<img\b[^>]*>/g)) { assert.match(img[0], /\salt="[^"]*"/, 'alt on ' + img[0]); }
 });
 
+// Background of the rules whose selector is exactly .panel.<mode>; last one wins.
+function panelBackground(css, mode) {
+  let bg;
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const r of clean.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    const sels = r[1].split(',').map((x) => x.trim());
+    if (!sels.includes(`.panel.${mode}`)) { continue; }
+    for (const d of r[2].matchAll(/(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/g)) { bg = d[1].trim().toLowerCase(); }
+  }
+  return bg;
+}
+
+test('panelBackground reads the last matching declaration', () => {
+  assert.equal(panelBackground('.panel.light { background: #ffffff; } .panel.light { background-color: #000000; }', 'light'), '#000000');
+  assert.equal(panelBackground('.panel.dark .x { background: #fff; }', 'dark'), undefined);
+});
+
 test('preview page: each concept shows logo and icon large and small, on light and dark, and the icon at exactly 16 and 32 px', () => {
   const html = read(PREVIEW);
   const panel = (id) => { const s = html.indexOf(`id="${id}"`); assert.ok(s > 0, id); return html.slice(s, html.indexOf('</ul>', s)); };
   for (const [variant, files] of Object.entries(LOGOS)) {
     for (const mode of ['light', 'dark']) {
-      const p = panel(`${variant.toLowerCase()}-${mode}`);
+      const id = `${variant.toLowerCase()}-${mode}`;
+      const p = panel(id);
+      const tags = [...html.matchAll(new RegExp(`<[a-z]+\\b[^>]*\\sid="${id}"[^>]*>`, 'g'))];
+      assert.equal(tags.length, 1, `exactly one element with id ${id}`);
+      const cls = /\sclass="([^"]*)"/.exec(tags[0][0]);
+      assert.ok(cls, `${id} has a class`);
+      assert.deepEqual(cls[1].trim().split(/\s+/).sort(), ['panel', mode].sort(), `${id} panel classes`);
       const logo = files[mode];
       assert.ok(p.includes(`class="logo-large" src="${logo}" width="528" height="128"`), `${variant} ${mode} large logo`);
       assert.ok(p.includes(`class="logo-small" src="${logo}" width="132" height="32"`), `${variant} ${mode} small logo`);
@@ -235,8 +293,14 @@ test('preview page: each concept shows logo and icon large and small, on light a
       for (const size of [32, 16]) { assert.ok(p.includes(`class="exact" src="${ICONS[variant]}" width="${size}" height="${size}"`), `${variant} ${mode} exact icon ${size}`); }
     }
   }
+  // Each panel's background really is light or dark (last declaration wins).
+  const previewCss = read('brand/logo-preview.css');
+  for (const [mode, bg] of [['light', LIGHT_BG], ['dark', DARK_BG]]) {
+    assert.equal(panelBackground(previewCss, mode), bg, `.panel.${mode} background`);
+    assert.equal(panelBackground(read('assets/styles.css'), mode), undefined, `styles.css does not restyle .panel.${mode}`);
+  }
   // The page styles never resize the exact-size icons.
-  const css = read('brand/logo-preview.css') + read('assets/styles.css');
+  const css = previewCss + read('assets/styles.css');
   assert.doesNotMatch(css, /\.exact\b/, 'no CSS rule targets .exact');
   assert.doesNotMatch(css, /(^|[\s,}])img\s*\{[^}]*(width|height)/, 'no global img sizing rule');
   assert.doesNotMatch(css, /\.icon-sizes img\s*\{[^}]*(width|height)/, 'icon list does not resize images');
