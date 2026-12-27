@@ -281,8 +281,13 @@ test('panelBackground reads the last matching declaration', () => {
 function elementById(html, id) {
   const tags = [...html.matchAll(new RegExp(`<([a-z][a-z0-9]*)\\b[^>]*\\sid="${id}"[^>]*>`, 'g'))];
   assert.equal(tags.length, 1, `exactly one element with id ${id}`);
-  const [open, name] = tags[0];
-  const start = tags[0].index;
+  return elementAt(html, tags[0].index, `<${tags[0][1]} id="${id}">`);
+}
+// The element whose opening tag starts at offset start, cut out with balanced nesting of its tag name.
+function elementAt(html, start, what = 'element') {
+  const head = /^<([a-z][a-z0-9]*)\b[^>]*>/.exec(html.slice(start));
+  assert.ok(head, `${what}: an opening tag at offset ${start}`);
+  const [open, name] = head;
   const re = new RegExp(`<(/?)${name}\\b[^>]*>`, 'g');
   re.lastIndex = start;
   let depth = 0;
@@ -294,7 +299,7 @@ function elementById(html, id) {
       return { name, open, start, end, outer: html.slice(start, end), inner: html.slice(start + open.length, m.index) };
     }
   }
-  return assert.fail(`<${name} id="${id}"> is never closed`);
+  return assert.fail(`${what} is never closed`);
 }
 const classesOf = (tag) => { const c = /\sclass="([^"]*)"/.exec(tag); assert.ok(c, 'has a class: ' + tag); return c[1].trim().split(/\s+/).sort(); };
 // A panel: exactly one <div> with that id whose own opening tag has exactly the classes "panel <mode>".
@@ -304,7 +309,7 @@ function assertPanel(html, id, mode) {
   assert.deepEqual(classesOf(el.open), ['panel', mode].sort(), `${id} panel classes`);
   return el;
 }
-const pageIds = (html) => [...html.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]);
+const pageIds = (html) => [...html.matchAll(/\sid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi)].map((m) => m[1] ?? m[2] ?? m[3]);
 
 test('preview page: each concept shows logo and icon large and small, on light and dark, and the icon at exactly 16 and 32 px', () => {
   const html = read(PREVIEW);
@@ -359,7 +364,8 @@ function paint(svgSrc) {
   const grid = Array.from({ length: 32 }, () => Array(32).fill('tile'));
   for (const r of marks) {
     const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((k) => Number(r.attrs[k]));
-    for (let j = y; j < y + h; j++) { for (let i = x; i < x + w; i++) { grid[j][i] = r.attrs.fill; } }
+    const fill = r.attrs.fill === tile.attrs.fill ? 'tile' : r.attrs.fill; // a tile-coloured mark is a cut, not stem
+    for (let j = y; j < y + h; j++) { for (let i = x; i < x + w; i++) { grid[j][i] = fill; } }
   }
   assert.equal(tile.attrs.fill, PALETTE.brand, 'concept A tile is brand blue');
   return grid;
@@ -380,7 +386,26 @@ test('earlier concept A (A1) artwork is unchanged: exact shapes of the TEX-823 i
   for (const f of Object.values(LOGOS.A)) { assert.match(read(f), /concept A \(Spark T\)/, f + ' keeps its A1 title'); }
 });
 
-// Checks the two TEX-833 changes on the painted grid. Returns problems found.
+// Number of 4-connected regions of one fill on the painted grid.
+function components(grid, fill) {
+  const seen = grid.map((row) => row.map(() => false));
+  let n = 0;
+  grid.forEach((row, y0) => row.forEach((c, x0) => {
+    if (c !== fill || seen[y0][x0]) { return; }
+    n++;
+    const todo = [[x0, y0]]; seen[y0][x0] = true;
+    while (todo.length) {
+      const [x, y] = todo.pop();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx; const ny = y + dy;
+        if (ny >= 0 && ny < 32 && nx >= 0 && nx < 32 && !seen[ny][nx] && grid[ny][nx] === fill) { seen[ny][nx] = true; todo.push([nx, ny]); }
+      }
+    }
+  }));
+  return n;
+}
+
+// Checks the two TEX-833 changes (and, TEX-837, an unbroken T) on the painted grid. Returns problems found.
 function a2Problems(svgSrc) {
   const g = paint(svgSrc);
   const out = [];
@@ -407,6 +432,17 @@ function a2Problems(svgSrc) {
     if (depth < 4 || k < 4) { out.push(`notch depth ${depth} in row ${y} must be at least 4 units and leave at least 4 units of stem`); }
   }
   if (notchRows.length && (notchRows[0] <= barBottom || notchRows[notchRows.length - 1] >= white.y1 - 1)) { out.push('stem must continue above and below the notch'); }
+  // TEX-837: the T must stay one piece. A stem core at least 4 units wide (2 px at 16 px), starting at
+  // the stem's left edge, runs unbroken from the crossbar top to the foot, and all white is one 4-connected shape.
+  for (let y = white.y0; y < white.y1; y++) {
+    const core = g[y].slice(stemX0, stemX0 + 4);
+    if (core.length < 4 || !core.every((c) => c === PALETTE.white)) {
+      out.push(`stem severed at row ${y}: units ${stemX0}-${stemX0 + 3} must all be white from the crossbar top ${white.y0} to the foot ${white.y1 - 1}`);
+      break;
+    }
+  }
+  const pieces = components(g, PALETTE.white);
+  if (pieces !== 1) { out.push(`stem severed: the white T is ${pieces} separate pieces, not one`); }
   // 2. Spark: not a top-right corner badge. Below the crossbar, level with the notch, separated from the T.
   if (spark.x1 < 0) { out.push('no amber spark'); return out; }
   if (spark.y0 < barBottom + 2) { out.push(`spark top ${spark.y0} must be at least 2 units below the crossbar bottom ${barBottom}`); }
@@ -501,4 +537,133 @@ test('the comparison and notch checks fail on broken copies of the real files', 
   };
   assert.deepEqual(a2Problems(svg), []);
   for (const [what, bad] of Object.entries(svgBroken)) { assert.ok(a2Problems(bad).length > 0, what); }
+});
+
+// ---------- TEX-837: panels hold exactly their own content; the A2 T stem is never severed ----------
+
+// Class tokens of an opening tag, in any quote style (double, single or unquoted).
+function anyClassTokens(tag) {
+  const m = /\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i.exec(tag);
+  return m ? (m[1] ?? m[2] ?? m[3]).trim().split(/\s+/).filter(Boolean) : [];
+}
+const openingTags = (s) => [...s.matchAll(/<([a-zA-Z][\w-]*)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g)];
+const PANEL_SECTIONS = { 'concept-a2': 'a2', 'favicon-compare': 'cmp', 'concept-a': 'a', 'concept-b': 'b' };
+const PANEL_IDS = Object.values(PANEL_SECTIONS).flatMap((v) => [`${v}-light`, `${v}-dark`]);
+
+// The exact <img> tags (in order) and visible text each panel must hold, and nothing else.
+function expectedPanel(id) {
+  const [v, mode] = id.split('-');
+  if (v === 'cmp') {
+    const pair = [['A1', ICONS.A, 'Earlier A1'], ['A2', ICONS.A2, 'Revised A2']];
+    const imgs = [32, 16].flatMap((size) => pair.map(([, f, name]) => `<img class="exact" src="${f}" width="${size}" height="${size}" alt="${name} icon, exactly ${size} px, ${mode} background">`));
+    for (const [, f] of pair) { imgs.push(`<img class="exact" src="${f}" width="16" height="16" alt="">`); }
+    const title = mode === 'light' ? 'Light' : 'Dark';
+    return { imgs, text: `${title} background A1 32 px A2 32 px A1 16 px A2 16 px A1 | Texytechy A2 | Texytechy` };
+  }
+  const variant = { a2: 'A2', a: 'A', b: 'B' }[v];
+  const logo = LOGOS[variant][mode]; const icon = ICONS[variant];
+  const logoName = { A2: 'revised concept A2', A: 'concept A', B: 'concept B' }[variant];
+  const iconName = { A2: 'Revised A2 icon', A: 'Concept A icon', B: 'Concept B icon' }[variant];
+  const sfx = mode === 'dark' ? ', dark background' : '';
+  return {
+    imgs: [
+      `<img class="logo-large" src="${logo}" width="528" height="128" alt="Texytechy logo, ${logoName}, large, ${mode} background">`,
+      `<img class="logo-small" src="${logo}" width="132" height="32" alt="Texytechy logo, ${logoName}, small, ${mode} background">`,
+      `<img src="${icon}" width="128" height="128" alt="${iconName}, 128 px${sfx}">`,
+      `<img src="${icon}" width="64" height="64" alt="${iconName}, 64 px${sfx}">`,
+      `<img class="exact" src="${icon}" width="32" height="32" alt="${iconName}, exactly 32 px${sfx}">`,
+      `<img class="exact" src="${icon}" width="16" height="16" alt="${iconName}, exactly 16 px${sfx}">`,
+      `<img class="exact" src="${icon}" width="16" height="16" alt="">`
+    ],
+    text: `On a ${mode} background 128 px 64 px 32 px 16 px Texytechy | Home`
+  };
+}
+
+// All eight preview panels: no nested panel (any quote style), no overlap, each inside its own
+// section's swatch row with nothing else in that row, and exactly the expected images and text.
+function checkPanels(html) {
+  const panels = {};
+  for (const id of PANEL_IDS) {
+    const p = assertPanel(html, id, id.endsWith('-light') ? 'light' : 'dark');
+    for (const [tag] of openingTags(p.inner)) {
+      assert.ok(!anyClassTokens(tag).includes('panel'), `${id} holds a nested panel: ${tag}`);
+      const ids = pageIds(tag);
+      assert.ok(!ids.some((x) => PANEL_IDS.includes(x)), `${id} holds a nested panel: ${tag}`);
+    }
+    panels[id] = p;
+  }
+  const all8 = openingTags(html).filter(([tag]) => anyClassTokens(tag).includes('panel'));
+  assert.equal(all8.length, PANEL_IDS.length, 'the page has exactly the eight known panels');
+  for (const [sectionId, v] of Object.entries(PANEL_SECTIONS)) {
+    const section = elementById(html, sectionId);
+    const rowAt = section.outer.indexOf('<div class="swatch-row">');
+    assert.ok(rowAt > 0 && section.outer.indexOf('<div class="swatch-row">', rowAt + 1) < 0, `${sectionId} has one swatch row`);
+    const row = elementAt(html, section.start + rowAt, `${sectionId} swatch row`);
+    const [l, d] = [panels[`${v}-light`], panels[`${v}-dark`]];
+    assert.ok(row.start < l.start && l.end <= d.start && d.end < row.end, `${v}-light then ${v}-dark sit inside the ${sectionId} swatch row`);
+    const rest = row.inner.replace(l.outer, '').replace(d.outer, '');
+    assert.equal(rest.trim(), '', `${sectionId}: content outside a panel in the swatch row`);
+  }
+  for (const id of PANEL_IDS) {
+    const p = panels[id];
+    const want = expectedPanel(id);
+    for (const [tag, name] of openingTags(p.inner)) {
+      assert.ok(['h3', 'ul', 'li', 'img', 'div'].includes(name.toLowerCase()), `${id} content leakage: unexpected <${name}>`);
+      if (name.toLowerCase() === 'div') { assert.equal(tag, '<div class="tab-mock">', `${id} content leakage: unexpected ${tag}`); }
+    }
+    assert.deepEqual(p.inner.match(/<img\b[^>]*>/gi) || [], want.imgs, `${id} content leakage: images must be exactly its own`);
+    assert.equal(pageText(p.inner).trim(), want.text, `${id} content leakage: text must be exactly its own`);
+  }
+}
+
+test('every preview panel holds exactly its own content: no nested panel, no content from another panel', () => {
+  checkPanels(read(PREVIEW));
+});
+
+test('the panel checks fail for the intended reason on cross-panel leakage and nested panels in broken copies of the real page', () => {
+  const html = read(PREVIEW);
+  checkPanels(html);
+  const el = (id) => elementById(html, id);
+  const inject = (id, extra) => { const p = el(id); const at = p.start + p.open.length; return html.slice(0, at) + extra + html.slice(at); };
+  const imgIn = (id, n) => el(id).inner.match(/<img\b[^>]*>/g)[n];
+  const swap = (id, from, to) => { const p = el(id); return html.slice(0, p.start) + p.outer.replace(from, to) + html.slice(p.end); };
+  const aLight = el('a-light'); const aDark = el('a-dark');
+  const broken = {
+    // cross-panel content leakage
+    'a2-dark exact 16 px icon copied into a2-light': [inject('a2-light', imgIn('a2-dark', 5)), /^a2-light content leakage: images/],
+    'a-dark large logo moved into a-light': [(() => { const big = imgIn('a-dark', 0); const h = html.replace(big, ''); const p = elementById(h, 'a-light'); const at = p.start + p.open.length; return h.slice(0, at) + big + h.slice(at); })(), /^a-light content leakage: images/],
+    'concept B icon leaked into cmp-dark': [inject('cmp-dark', imgIn('b-dark', 4)), /^cmp-dark content leakage: images/],
+    'cmp-dark label text leaked into cmp-light': [swap('cmp-light', '<h3>Light background</h3>', '<h3>Light background</h3>A2 16 px dark'), /^cmp-light content leakage: text/],
+    'cmp-light dark-background alt text (dark panel content in light panel)': [swap('cmp-light', 'alt="Revised A2 icon, exactly 16 px, light background"', 'alt="Revised A2 icon, exactly 16 px, dark background"'), /^cmp-light content leakage: images/],
+    'b-light icon leaked out between b-light and b-dark': [html.slice(0, el('b-light').end) + imgIn('b-light', 2) + html.slice(el('b-light').end), /^concept-b: content outside a panel/],
+    // nested panels
+    'b-light wraps its content in a dark panel': [(() => { const p = el('b-light'); return html.slice(0, p.start) + p.open + '<div class="panel dark">' + p.inner + '</div></div>' + html.slice(p.end); })(), /^b-light holds a nested panel/],
+    "cmp-light holds a single-quoted class='panel dark'": [inject('cmp-light', "<div class='panel dark'>x</div>"), /^cmp-light holds a nested panel/],
+    'a2-dark holds an unquoted class=panel': [inject('a2-dark', '<div class=panel>x</div>'), /^a2-dark holds a nested panel/],
+    'a-dark moved whole inside a-light': [html.slice(0, aLight.start) + aLight.open + aLight.inner + aDark.outer + '</div>' + html.slice(aLight.end, aDark.start) + html.slice(aDark.end), /^a-light holds a nested panel/],
+    'a-light closing tag removed (a-light swallows a-dark)': [html.slice(0, aLight.start) + aLight.open + aLight.inner + html.slice(aLight.end), /^a-light holds a nested panel/]
+  };
+  for (const [what, [bad, why]] of Object.entries(broken)) {
+    assert.notEqual(bad, html, what + ' changed the page');
+    assert.throws(() => checkPanels(bad), (e) => { assert.match(e.message, why, what); return true; }, what);
+  }
+});
+
+test('the stem check fails for the intended reason on severed upper T stems (and passes on A1 and A2)', () => {
+  const svg = read(ICONS.A2);
+  const upper = '<rect x="10" y="6" width="8" height="10" fill="#ffffff"/>';
+  assert.ok(svg.includes(upper));
+  assert.deepEqual(a2Problems(svg), []);
+  assert.ok(!a2Problems(read(ICONS.A)).some((p) => /severed/.test(p)), 'A1 has an unbroken T');
+  const severed = {
+    'upper stem starts 2 units below the crossbar (gap rows 12-13)': svg.replace(upper, '<rect x="10" y="14" width="8" height="2" fill="#ffffff"/>'),
+    'upper stem stops 2 units above the notch (gap rows 14-15)': svg.replace(upper, '<rect x="10" y="6" width="8" height="8" fill="#ffffff"/>'),
+    'tile-coloured cut across the upper stem (rows 12-13)': svg.replace(upper, upper + '<rect x="10" y="12" width="8" height="2" fill="#0b5cad"/>'),
+    'upper stem cut to a 2-unit bridge (rows 12-13)': svg.replace(upper, '<rect x="16" y="12" width="2" height="2" fill="#ffffff"/><rect x="10" y="14" width="8" height="2" fill="#ffffff"/>')
+  };
+  for (const [what, bad] of Object.entries(severed)) {
+    assert.notEqual(bad, svg, what + ' changed the icon');
+    const problems = a2Problems(bad);
+    assert.ok(problems.some((p) => /^stem severed/.test(p)), `${what}: ${problems.join('; ') || 'no problem found'}`);
+  }
 });
