@@ -275,6 +275,37 @@ test('panelBackground reads the last matching declaration', () => {
   assert.equal(panelBackground('.panel.dark .x { background: #fff; }', 'dark'), undefined);
 });
 
+// The one element whose opening tag carries exactly id="<id>", cut out with
+// balanced nesting of its own tag name. Fails when the id is missing or
+// repeated, or the element is never closed (no fallback to the end of the page).
+function elementById(html, id) {
+  const tags = [...html.matchAll(new RegExp(`<([a-z][a-z0-9]*)\\b[^>]*\\sid="${id}"[^>]*>`, 'g'))];
+  assert.equal(tags.length, 1, `exactly one element with id ${id}`);
+  const [open, name] = tags[0];
+  const start = tags[0].index;
+  const re = new RegExp(`<(/?)${name}\\b[^>]*>`, 'g');
+  re.lastIndex = start;
+  let depth = 0;
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    if (m[0].endsWith('/>')) { continue; }
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) {
+      const end = m.index + m[0].length;
+      return { name, open, start, end, outer: html.slice(start, end), inner: html.slice(start + open.length, m.index) };
+    }
+  }
+  return assert.fail(`<${name} id="${id}"> is never closed`);
+}
+const classesOf = (tag) => { const c = /\sclass="([^"]*)"/.exec(tag); assert.ok(c, 'has a class: ' + tag); return c[1].trim().split(/\s+/).sort(); };
+// A panel: exactly one <div> with that id whose own opening tag has exactly the classes "panel <mode>".
+function assertPanel(html, id, mode) {
+  const el = elementById(html, id);
+  assert.equal(el.name, 'div', `${id} is a div`);
+  assert.deepEqual(classesOf(el.open), ['panel', mode].sort(), `${id} panel classes`);
+  return el;
+}
+const pageIds = (html) => [...html.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]);
+
 test('preview page: each concept shows logo and icon large and small, on light and dark, and the icon at exactly 16 and 32 px', () => {
   const html = read(PREVIEW);
   const panel = (id) => { const s = html.indexOf(`id="${id}"`); assert.ok(s > 0, id); return html.slice(s, html.indexOf('</ul>', s)); };
@@ -282,11 +313,7 @@ test('preview page: each concept shows logo and icon large and small, on light a
     for (const mode of ['light', 'dark']) {
       const id = `${variant.toLowerCase()}-${mode}`;
       const p = panel(id);
-      const tags = [...html.matchAll(new RegExp(`<[a-z]+\\b[^>]*\\sid="${id}"[^>]*>`, 'g'))];
-      assert.equal(tags.length, 1, `exactly one element with id ${id}`);
-      const cls = /\sclass="([^"]*)"/.exec(tags[0][0]);
-      assert.ok(cls, `${id} has a class`);
-      assert.deepEqual(cls[1].trim().split(/\s+/).sort(), ['panel', mode].sort(), `${id} panel classes`);
+      assertPanel(html, id, mode);
       const logo = files[mode];
       assert.ok(p.includes(`class="logo-large" src="${logo}" width="528" height="128"`), `${variant} ${mode} large logo`);
       assert.ok(p.includes(`class="logo-small" src="${logo}" width="132" height="32"`), `${variant} ${mode} small logo`);
@@ -370,8 +397,15 @@ function a2Problems(svgSrc) {
     if (row[0] === PALETTE.white && row[row.length - 1] === 'tile') { notchRows.push(y); }
   }
   if (notchRows.length < 4) { out.push('stem has no notch at least 4 units (2 px at 16 px) tall'); }
-  const notchDepth = notchRows.length ? g[notchRows[0]].slice(stemX0, stemX1).filter((c) => c === 'tile').length : 0;
-  if (notchDepth < 4 || notchDepth > stemX1 - stemX0 - 4) { out.push(`notch depth ${notchDepth} must be 4 units and leave at least 4 units of stem`); }
+  if (notchRows.some((y, k) => k > 0 && y !== notchRows[k - 1] + 1)) { out.push(`notch rows ${notchRows.join(',')} must be contiguous (one notch)`); }
+  // Every notch row: white stem from the left, then one tile-coloured run to the right edge, 4+ units deep, 4+ units of stem left.
+  for (const y of notchRows) {
+    const row = g[y].slice(stemX0, stemX1);
+    const k = row.indexOf('tile');
+    if (!row.slice(0, k).every((c) => c === PALETTE.white) || !row.slice(k).every((c) => c === 'tile')) { out.push(`notch row ${y} is not one clean cut from the right`); }
+    const depth = row.length - k;
+    if (depth < 4 || k < 4) { out.push(`notch depth ${depth} in row ${y} must be at least 4 units and leave at least 4 units of stem`); }
+  }
   if (notchRows.length && (notchRows[0] <= barBottom || notchRows[notchRows.length - 1] >= white.y1 - 1)) { out.push('stem must continue above and below the notch'); }
   // 2. Spark: not a top-right corner badge. Below the crossbar, level with the notch, separated from the T.
   if (spark.x1 < 0) { out.push('no amber spark'); return out; }
@@ -394,30 +428,77 @@ test('revised A2: the stem is notched and the spark moved below the crossbar bes
   assert.equal(bbox(a2g, PALETTE.white).y1, bbox(a1g, PALETTE.white).y1, 'stem foot unchanged');
 });
 
-test('preview page labels earlier A1 and revised A2, explains both changes and compares them at exactly 16 and 32 px on light and dark', () => {
-  const html = read(PREVIEW);
-  const text = (s) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  assert.match(text(html), /Concept A, earlier version \(A1\)/);
-  assert.match(text(html), /Concept A, revised version \(A2\)/);
-  const a2 = text(html.slice(html.indexOf('id="concept-a2"'), html.indexOf('id="favicon-compare"')));
+const pageText = (s) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+// The A1-versus-A2 section: present, in order, with the exact-size icons and
+// tab mocks inside each comparison panel (balanced nesting, exact opening tags).
+function checkComparison(html) {
+  const ids = pageIds(html);
+  assert.deepEqual(ids.filter((id, k) => ids.indexOf(id) !== k), [], 'every id on the page is unique');
+  const order = ['concept-a2', 'favicon-compare', 'concept-a', 'concept-b'].map((id) => elementById(html, id));
+  for (const el of order) { assert.equal(el.name, 'section', `${el.open} is a section`); }
+  for (let k = 1; k < order.length; k++) { assert.ok(order[k - 1].end <= order[k].start, `${order[k - 1].open} ends before ${order[k].open}`); }
+  const a2 = pageText(order[0].inner);
   assert.match(a2, /Notched stem\./);
   assert.match(a2, /Spark moved down beside the notch\./);
   assert.match(a2, /notification badge/);
+  const cmp = order[1];
   for (const mode of ['light', 'dark']) {
-    const s = html.indexOf(`id="cmp-${mode}"`);
-    assert.ok(s > 0, `cmp-${mode}`);
-    assert.match(html.slice(html.lastIndexOf('<', s), s + 40), new RegExp(`class="panel ${mode}"`));
-    const p = html.slice(s, html.indexOf('</div>\n          </div>', s) > 0 ? html.indexOf('</div>\n          </div>', s) + 6 : html.length);
+    const p = assertPanel(html, `cmp-${mode}`, mode);
+    assert.ok(p.start > cmp.start && p.end < cmp.end, `cmp-${mode} is inside the favicon-compare section`);
+    assert.doesNotMatch(p.inner, /\sclass="(?:[^"]*\s)?panel(?:\s[^"]*)?"/, `cmp-${mode} holds no nested panel (it would change the background)`);
     for (const [label, f, name] of [['A1', ICONS.A, 'Earlier A1'], ['A2', ICONS.A2, 'Revised A2']]) {
       for (const size of [32, 16]) {
         const tag = `<img class="exact" src="${f}" width="${size}" height="${size}" alt="${name} icon, exactly ${size} px, ${mode} background">`;
-        assert.equal(p.split(tag).length - 1, 1, `${mode} ${label} ${size}: ${tag}`);
-        assert.match(p, new RegExp(`${label} ${size} px`), `${mode} ${label} ${size} labelled`);
+        assert.equal(p.inner.split(tag).length - 1, 1, `${mode} ${label} ${size}: ${tag}`);
+        assert.equal(pageText(p.inner).split(` ${label} ${size} px `).length - 1, 1, `${mode} ${label} ${size} labelled once`);
       }
-      assert.ok(p.includes(`<div class="tab-mock"><img class="exact" src="${f}" width="16" height="16" alt="">${label} | Texytechy</div>`), `${mode} ${label} tab mock`);
+      const mock = `<div class="tab-mock"><img class="exact" src="${f}" width="16" height="16" alt="">${label} | Texytechy</div>`;
+      assert.equal(p.inner.split(mock).length - 1, 1, `${mode} ${label} tab mock`);
     }
   }
-  // A2 is shown before the A1 section and before Concept B; B is still on the page.
-  assert.ok(html.indexOf('id="concept-a2"') < html.indexOf('id="concept-a"') && html.indexOf('id="concept-a"') < html.indexOf('id="concept-b"'));
-  assert.doesNotMatch(text(html), /\b(adopted as|is the official|final logo|brand launch)\b/i, 'no adoption claim');
+}
+
+test('preview page labels earlier A1 and revised A2, explains both changes and compares them at exactly 16 and 32 px on light and dark', () => {
+  const html = read(PREVIEW);
+  assert.match(pageText(html), /Concept A, earlier version \(A1\)/);
+  assert.match(pageText(html), /Concept A, revised version \(A2\)/);
+  checkComparison(html);
+  assert.doesNotMatch(pageText(html), /\b(adopted as|is the official|final logo|brand launch)\b/i, 'no adoption claim');
+});
+
+test('the comparison and notch checks fail on broken copies of the real files', () => {
+  const html = read(PREVIEW);
+  const light = elementById(html, 'cmp-light');
+  const dark = elementById(html, 'cmp-dark');
+  const mocks = (inner) => inner.replace(/\s*<div class="tab-mock">.*?<\/div>/g, '');
+  const withPanels = (l, d) => html.slice(0, light.start) + l + html.slice(light.end, dark.start) + d + html.slice(dark.end);
+  const lightBody = light.inner; const darkBody = dark.inner;
+  const broken = {
+    'cmp-light tab mocks deleted': [withPanels(light.open + mocks(lightBody) + '</div>', dark.outer), /light A1 tab mock/],
+    'cmp-light emptied into cmp-dark': [withPanels(light.open + '</div>', dark.open + lightBody + darkBody + '</div>'), /^light A1 32: /],
+    'cmp-light tag says dark, child says light': [withPanels(light.open.replace('panel light', 'panel dark') + '<div class="panel light">' + lightBody + '</div></div>', dark.outer), /cmp-light panel classes/],
+    'cmp-dark holds a light child panel': [withPanels(light.outer, dark.open + '<div class="panel light">' + darkBody + '</div></div>'), /cmp-dark holds no nested panel/],
+    'duplicate cmp-dark id': [html.replace('<h3>Light background</h3>', '<h3 id="cmp-dark">Light background</h3>'), /every id on the page is unique/],
+    'duplicate other id': [html.replace('<h3>Light background</h3>', '<h3 id="concept-b-title">Light background</h3>'), /every id on the page is unique/],
+    'favicon-compare id removed': [html.replace('id="favicon-compare"', ''), /exactly one element with id favicon-compare/],
+    'cmp-light closing tag removed': [html.slice(0, light.start) + light.open + lightBody + html.slice(light.end), /cmp-light holds no nested panel/],
+    'comparison moved after concept B': [html.slice(0, elementById(html, 'favicon-compare').start) + html.slice(elementById(html, 'favicon-compare').end).replace('</main>', elementById(html, 'favicon-compare').outer + '</main>'), /id="favicon-compare".* ends before .*id="concept-a"/]
+  };
+  checkComparison(html);
+  for (const [what, [bad, why]] of Object.entries(broken)) {
+    assert.notEqual(bad, html, what + ' changed the page');
+    assert.throws(() => checkComparison(bad), (e) => why.test(e.message), what);
+  }
+  const svg = read(ICONS.A2);
+  const notch = '<rect x="10" y="16" width="4" height="6" fill="#ffffff"/>';
+  assert.ok(svg.includes(notch));
+  const svgBroken = {
+    'rows 18-21 narrowed to 2 units by a legal 4x4 overlay': svg.replace(notch, notch + '<rect x="12" y="18" width="4" height="4" fill="#ffffff"/>'),
+    'rows 18-21 narrowed to 2 units': svg.replace(notch, '<rect x="10" y="16" width="4" height="2" fill="#ffffff"/><rect x="10" y="18" width="6" height="4" fill="#ffffff"/>'),
+    'row 21 narrowed to 2 units': svg.replace(notch, '<rect x="10" y="16" width="4" height="4" fill="#ffffff"/><rect x="10" y="20" width="4" height="2" fill="#ffffff"/><rect x="14" y="21" width="2" height="1" fill="#ffffff"/>'),
+    'notch split in two': svg.replace(notch, '<rect x="10" y="16" width="4" height="6" fill="#ffffff"/><rect x="14" y="18" width="4" height="2" fill="#ffffff"/>')
+  };
+  assert.deepEqual(a2Problems(svg), []);
+  for (const [what, bad] of Object.entries(svgBroken)) { assert.ok(a2Problems(bad).length > 0, what); }
 });
