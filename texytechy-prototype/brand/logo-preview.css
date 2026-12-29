@@ -53,3 +53,18 @@
 /* TEX-833: earlier A1 versus revised A2 comparison. */
 .tab-mock + .tab-mock { margin-left: 0.5rem; }
 .changes li { margin-bottom: 0.4rem; }
+
+/* TEX-847: the CEO selected Option A3. Badge (white on brand blue, about 6.6:1) and a highlighted section. */
+.selected-badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: #0b5cad;
+  color: #ffffff;
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+.concept.selected { border-left: 6px solid #0b5cad; background: var(--bg-alt); }
+.selected-summary { padding: 0.75rem 1rem; border: 2px solid #0b5cad; border-radius: var(--radius); background: #ffffff; }

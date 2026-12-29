@@ -1,5 +1,5 @@
 'use strict';
-// TEX-823 (+ TEX-833 revised concept A2, TEX-842 A1 refinements A3 and A4): static checks for the logo/icon SVG files in brand/ and the
+// TEX-823 (+ TEX-833 revised concept A2, TEX-842 A1 refinements A3 and A4, TEX-847 A3 selected by the CEO): static checks for the logo/icon SVG files in brand/ and the
 // preview page logo-preview.html. Built-in modules only. These checks read
 // the files as text; they do not render anything (see the PR for the
 // separate raster/browser evidence and its limits).
@@ -254,7 +254,7 @@ test('the reference checker rejects empty, directory, protocol-relative and sing
 test('preview page: favicon, relative local references only, and every SVG shown', () => {
   const html = read(PREVIEW);
   assert.match(html, /^<!DOCTYPE html>/);
-  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="brand\/texytechy-icon\.svg">/);
+  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="brand\/texytechy-icon-a3\.svg">/);
   const refs = pageRefs(html);
   assert.ok(refs.length > 20, 'found references');
   for (const ref of refs) { checkRef(html, ref); }
@@ -559,7 +559,7 @@ function anyClassTokens(tag) {
 const openingTags = (s) => [...s.matchAll(/<([a-zA-Z][\w-]*)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g)];
 const PANEL_SECTIONS = { 'refine-compare': 'rc', 'concept-a3': 'a3', 'concept-a4': 'a4', 'concept-a2': 'a2', 'favicon-compare': 'cmp', 'concept-a': 'a', 'concept-b': 'b' };
 // TEX-842: the all-versions favicon comparison, in this order.
-const RC_ICONS = [['A1', ICONS.A, 'Earlier A1'], ['A2', ICONS.A2, 'Revised A2'], ['A3', ICONS.A3, 'Refined A3'], ['A4', ICONS.A4, 'Refined A4']];
+const RC_ICONS = [['A1', ICONS.A, 'Earlier A1'], ['A2', ICONS.A2, 'Revised A2'], ['A3', ICONS.A3, 'Selected A3'], ['A4', ICONS.A4, 'Refined A4']];
 const PANEL_IDS = Object.values(PANEL_SECTIONS).flatMap((v) => [`${v}-light`, `${v}-dark`]);
 
 // The exact <img> tags (in order) and visible text each panel must hold, and nothing else.
@@ -580,8 +580,8 @@ function expectedPanel(id) {
   }
   const variant = { a2: 'A2', a3: 'A3', a4: 'A4', a: 'A', b: 'B' }[v];
   const logo = LOGOS[variant][mode]; const icon = ICONS[variant];
-  const logoName = { A2: 'revised concept A2', A3: 'refined concept A3', A4: 'refined concept A4', A: 'concept A', B: 'concept B' }[variant];
-  const iconName = { A2: 'Revised A2 icon', A3: 'Refined A3 icon', A4: 'Refined A4 icon', A: 'Concept A icon', B: 'Concept B icon' }[variant];
+  const logoName = { A2: 'revised concept A2', A3: 'selected concept A3', A4: 'refined concept A4', A: 'concept A', B: 'concept B' }[variant];
+  const iconName = { A2: 'Revised A2 icon', A3: 'Selected A3 icon', A4: 'Refined A4 icon', A: 'Concept A icon', B: 'Concept B icon' }[variant];
   const sfx = mode === 'dark' ? ', dark background' : '';
   return {
     imgs: [
@@ -755,7 +755,7 @@ const sectionText = (html, id) => pageText(elementById(html, id).inner);
 function checkRefinements(html) {
   const order = ['refine-compare', 'concept-a3', 'concept-a4', 'concept-a2', 'favicon-compare', 'concept-a', 'concept-b'].map((id) => elementById(html, id));
   for (let k = 1; k < order.length; k++) { assert.ok(order[k - 1].end <= order[k].start, `${order[k - 1].open} ends before ${order[k].open}`); }
-  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="brand\/texytechy-icon\.svg">/, 'A1 stays the page favicon');
+  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="brand\/texytechy-icon-a3\.svg">/, 'selected A3 is the page favicon');
   const a1 = tGeometry(read(ICONS.A));
   const a3 = tGeometry(read(ICONS.A3));
   const a4 = tGeometry(read(ICONS.A4));
@@ -797,7 +797,7 @@ test('preview page: A3 and A4 have design notes with their exact changes versus 
   assert.match(t, /Concept A, refined version \(A4\)/);
   assert.match(t, /Concept A, earlier version \(A1\): Spark T, unchanged/);
   assert.match(t, /Concept A, revised version \(A2\)/);
-  assert.match(t, /Version: earlier A1, revised A2, or the A1 refinements A3 and A4\./);
+  assert.match(t, /Version: A3 selected by the CEO \(TEX-845\)\. Earlier A1, revised A2, refinement A4 and Concept B stay on this page for comparison only\./);
 });
 
 test('the TEX-842 checks fail for the intended reason on broken copies of the real files', () => {
@@ -828,10 +828,103 @@ test('the TEX-842 checks fail for the intended reason on broken copies of the re
     'A3 note states a wrong stem width': [html.replace('The stem is 6 units wide instead of 8', 'The stem is 4 units wide instead of 8'), /A3 note: stem width/],
     'A4 note states a wrong wordmark size': [html.replace('font size 32 instead of 30', 'font size 34 instead of 30'), /A4 note: wordmark/],
     'A3 section moved after A2': [(() => { const s = elementById(html, 'concept-a3'); const h = html.slice(0, s.start) + html.slice(s.end); return h.replace('</main>', s.outer + '</main>'); })(), /id="concept-a3".* ends before .*id="concept-a4"|id="concept-b".* ends before .*id="concept-a3"/],
-    'page favicon switched to A3': [html.replace('href="brand/texytechy-icon.svg">', 'href="brand/texytechy-icon-a3.svg">'), /A1 stays the page favicon/]
+    'page favicon switched back to A1': [html.replace('href="brand/texytechy-icon-a3.svg">', 'href="brand/texytechy-icon.svg">'), /selected A3 is the page favicon/]
   };
   for (const [what, [bad, why]] of Object.entries(pages)) {
     assert.notEqual(bad, html, what + ' changed the page');
     assert.throws(() => checkRefinements(bad), (e) => { assert.match(e.message, why, what); return true; }, what);
+  }
+});
+
+// ---------- TEX-847: the CEO selected Option A3 ----------
+
+const classTokens = (tag) => anyClassTokens(tag).map((c) => c.toLowerCase());
+const A3_FILES = [ICONS.A3, LOGOS.A3.light, LOGOS.A3.dark];
+
+// A3 is marked selected in exactly one place per role, its icon is the only favicon, every A3
+// image says "selected" and no other option does, and the page reports the pending adjustments
+// and the preview-only scope.
+function checkSelection(html) {
+  const icons = [...html.matchAll(/<link\b[^>]*\brel\s*=\s*["']?[^"'>]*\bicon\b[^>]*>/gi)].map((m) => m[0]);
+  assert.deepEqual(icons, ['<link rel="icon" type="image/svg+xml" href="brand/texytechy-icon-a3.svg">'], 'exactly one favicon link, the selected A3 icon');
+  // The favicon is the A3 artwork itself (exact TEX-842 shapes, see REFINED.A3).
+  const s = REFINED.A3;
+  assert.deepEqual(shapes(parseXml(read(ICONS.A3))), [
+    '{"width":"32","height":"32","rx":"7","fill":"#0b5cad"}',
+    rectList(s.bar, PALETTE.white), rectList(s.stem, PALETTE.white), rectList(s.spark, PALETTE.amber)
+  ], 'favicon file holds the unchanged A3 artwork');
+  // Exactly one section is the selected one, and it is A3.
+  const selectedSections = openingTags(html).filter(([tag, name]) => name.toLowerCase() === 'section' && classTokens(tag).includes('selected')).map(([tag]) => tag);
+  assert.deepEqual(selectedSections, ['<section class="concept selected" id="concept-a3" aria-labelledby="concept-a3-title">'], 'only the A3 section is marked selected');
+  // Badges: one in the A3 heading, one in the summary at the top; none in any other section.
+  const a3 = elementById(html, 'concept-a3');
+  const h2 = elementById(html, 'concept-a3-title');
+  assert.ok(h2.start > a3.start && h2.end < a3.end, 'the A3 heading is inside the A3 section');
+  assert.match(pageText(h2.inner).trim(), /^Selected Concept A, refined version \(A3\): Spark T with even strokes$/, 'A3 heading says Selected');
+  const summary = elementById(html, 'selected-status');
+  const badge = '<span class="selected-badge">Selected</span>';
+  assert.equal(html.split('selected-badge').length - 1, 2, 'exactly two selected badges');
+  assert.ok(h2.inner.includes(badge) && summary.inner.includes(badge), 'badges sit in the A3 heading and the summary');
+  for (const id of ['refine-compare', 'concept-a4', 'concept-a2', 'favicon-compare', 'concept-a', 'concept-b']) {
+    const sec = elementById(html, id);
+    assert.ok(!sec.inner.includes('selected-badge'), `${id} carries no selected badge`);
+    for (const m of sec.inner.matchAll(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/gi)) { assert.doesNotMatch(m[1], /selected|chosen/i, `${id} heading does not claim selection`); }
+  }
+  // Accessibility text: every described A3 image says "selected"; no other image does.
+  for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
+    const src = /\ssrc="([^"]*)"/.exec(m[0])[1];
+    const alt = /\salt="([^"]*)"/.exec(m[0])[1];
+    if (A3_FILES.includes(src)) {
+      if (alt) { assert.match(alt, /^(Selected A3 icon|Texytechy logo, selected concept A3), /, `A3 image alt says selected: ${m[0]}`); }
+    } else {
+      assert.doesNotMatch(alt, /selected|chosen/i, `only A3 images are described as selected: ${m[0]}`);
+    }
+  }
+  const t = pageText(html);
+  assert.match(t, /The CEO selected Option A3 \(TEX-845\)/, 'summary names the selection');
+  assert.match(t, /The selected A3 icon is the icon of this browser tab\./, 'page copy names the A3 favicon');
+  assert.doesNotMatch(t, /A1 icon is the icon of this browser tab/, 'no stale A1 favicon claim');
+  assert.match(t, /A1, A2, A4 and Concept B stay on this page for comparison only\./, 'other options kept for comparison');
+  // The adjustments the CEO mentioned are reported as pending, not invented.
+  assert.match(t, /Small adjustments to A3: pending\./, 'choices list: adjustments pending');
+  assert.match(sectionText(html, 'concept-a3'), /Small adjustments mentioned by the CEO are pending: their exact text was not available, so none have been made/, 'A3 note: adjustments pending');
+  // Preview-only scope: no rollout or adoption claim.
+  assert.match(sectionText(html, 'concept-a3'), /The selection applies to this preview only: the website pages are unchanged/, 'A3 note: preview only');
+  assert.doesNotMatch(t, /\b(adopted as|is the official|final logo|brand launch|rolled out|now live|trademark (is )?cleared)\b/i, 'no adoption, rollout or clearance claim');
+}
+
+test('TEX-847: A3 is marked selected, is the page favicon and is described consistently; A1, A2, A4 and B stay for comparison', () => {
+  const html = read(PREVIEW);
+  checkSelection(html);
+  // Every option is still shown: each panel section is present, in the TEX-842 order (checked by checkRefinements).
+  checkRefinements(html);
+  for (const v of ['A', 'A2', 'A4', 'B']) {
+    for (const f of [ICONS[v], LOGOS[v].light, LOGOS[v].dark]) { assert.ok(pageRefs(html).includes(f), `${v} still shown: ${f}`); }
+  }
+  // README documents the selection and the pending adjustments.
+  const readme = read('README.md');
+  assert.match(readme, /CEO selected Option A3/, 'README names the selection');
+  assert.match(readme, /adjustments[^.]*pending/i, 'README reports the adjustments as pending');
+});
+
+test('the TEX-847 selection checks fail for the intended reason on broken copies of the real page', () => {
+  const html = read(PREVIEW);
+  checkSelection(html);
+  const fav = '<link rel="icon" type="image/svg+xml" href="brand/texytechy-icon-a3.svg">';
+  const pages = {
+    'favicon back to A1': [html.replace(fav, fav.replace('-a3.svg', '.svg')), /exactly one favicon link, the selected A3 icon/],
+    'a second favicon link': [html.replace(fav, fav + '\n  <link rel="icon" href="brand/texytechy-icon-a4.svg">'), /exactly one favicon link/],
+    'selected class moved to A4': [html.replace('class="concept selected" id="concept-a3"', 'class="concept" id="concept-a3"').replace('class="concept" id="concept-a4"', 'class="concept selected" id="concept-a4"'), /only the A3 section is marked selected/],
+    'badge removed from the A3 heading': [html.replace('<h2 id="concept-a3-title"><span class="selected-badge">Selected</span> ', '<h2 id="concept-a3-title">'), /A3 heading says Selected/],
+    'A4 heading claims selection': [html.replace('<h2 id="concept-a4-title">', '<h2 id="concept-a4-title">Selected '), /concept-a4 heading does not claim selection/],
+    'an A3 alt text reverted to Refined': [html.replace('alt="Selected A3 icon, 128 px"', 'alt="Refined A3 icon, 128 px"'), /A3 image alt says selected/],
+    'A4 image described as selected': [html.replace('alt="Refined A4 icon, 128 px"', 'alt="Selected A4 icon, 128 px"'), /only A3 images are described as selected/],
+    'stale A1 favicon copy': [html.replace('The selected A3 icon is the icon of this browser tab.', 'The earlier A1 icon is the icon of this browser tab.'), /page copy names the A3 favicon/],
+    'pending adjustments dropped from the choices': [html.replace('Small adjustments to A3: pending.', 'Small adjustments to A3: done.'), /choices list: adjustments pending/],
+    'rollout claimed': [html.replace('Go to the selected A3</a>.', 'Go to the selected A3</a>. A3 is now live on the website.'), /no adoption, rollout or clearance claim/]
+  };
+  for (const [what, [bad, why]] of Object.entries(pages)) {
+    assert.notEqual(bad, html, what + ' changed the page');
+    assert.throws(() => checkSelection(bad), (e) => { assert.match(e.message, why, what); return true; }, what);
   }
 });
