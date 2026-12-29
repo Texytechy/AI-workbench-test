@@ -1148,12 +1148,45 @@ test('TEX-851: name geometry matches the brief (44 percent capital height, gap a
 // The tagline rule, as literal spec strings.
 const TAGLINE_ROOT = '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="80" viewBox="0 0 279.75 80.00">';
 const SUPPLIED_ROOT = '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="64" viewBox="0 0 279.75 64.00">';
-const taglineText = (fill) => `<text x="82.06" y="74" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" textLength="197.09" lengthAdjust="spacing" fill="${fill}">Custom Software &amp; AI Integration</text>`;
+const taglineText = (fill) => `<text x="82.06" y="74" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" textLength="197.09" lengthAdjust="spacing" fill="${fill}">Custom Software &amp; AI Integration</text>`;
 const withTagline = (src, fill) => replaceOnce(replaceOnce(src, SUPPLIED_ROOT, TAGLINE_ROOT, 'root tag'), '</g></svg>', '</g>' + taglineText(fill) + '</svg>', 'end');
 function expectedMono(light) {
   let s = replaceOnce(light, '<rect width="32" height="32" rx="7" fill="#0b5cad"/>', '<rect width="32" height="32" rx="7" fill="#14213d"/>', 'tile');
   s = replaceOnce(s, '<rect x="22" y="6" width="6" height="6" fill="#ffbf47"/>', '<rect x="22" y="6" width="6" height="6" fill="#ffffff"/>', 'spark');
   return replaceOnce(s, NAME2_FILL, '" fill="#14213d" transform="translate(92.13 0)"/>', 'second name path fill');
+}
+
+// TEX-851 correction after TEX-853 QA: measured natural advance of the tagline string, in em
+// (sum of glyph advances with kerning, divided by the font's units per em). The first entry is the
+// QA measurement in Chromium 156 (211.5 units at font size 11; its fallback font was not named;
+// the figure matches a 0.6 em monospace font). The others were measured with fontkit 3.1.1 from
+// the public npm font packages dejavu-fonts-ttf 2.37.3 and @fontsource/arimo, roboto and
+// open-sans 6.0.1 (latin 400 normal), outside the repository; no font file is committed or loaded.
+// Arimo has the advance widths of Arial and Liberation Sans. Not measured: San Francisco
+// (system-ui on macOS/iOS), Segoe UI and Helvetica Neue, which are not freely distributable.
+const TAGLINE = 'Custom Software & AI Integration';
+const TAGLINE_ADVANCE_EM = {
+  'Chromium 156, TEX-853 QA (fallback font unnamed)': 211.5 / 11,
+  'DejaVu Sans Mono 2.37 (0.6 em monospace)': 19.2656,
+  'DejaVu Sans 2.37': 16.7798,
+  'Open Sans': 15.5679,
+  'Roboto': 14.8149,
+  'Arimo (Arial / Liberation Sans widths)': 14.7852
+};
+// lengthAdjust="spacing" spreads (textLength - natural width) over the gaps between letters.
+// "Slight positive letter spacing" here means more than 0 and at most 0.2 em per gap in every
+// reference font, so the fit never squeezes letters together (the TEX-853 defect at size 11).
+function checkTaglineSpacing(attrs, f) {
+  assert.equal(attrs.lengthAdjust, 'spacing', f + ' fitting changes letter spacing, not letter shapes');
+  const fs = Number(attrs['font-size']);
+  const target = Number(attrs.textLength);
+  assert.ok(fs > 0 && target > 0, f + ' font size and textLength are set');
+  for (const [font, em] of Object.entries(TAGLINE_ADVANCE_EM)) {
+    const natural = em * fs;
+    const perGapEm = (target - natural) / (TAGLINE.length - 1) / fs;
+    assert.ok(perGapEm > 0, `${f}: ${font} natural width ${natural.toFixed(2)} >= textLength ${target}: fit would contract the letters (${perGapEm.toFixed(3)} em per gap)`);
+    assert.ok(perGapEm <= 0.2, `${f}: ${font} spacing ${perGapEm.toFixed(3)} em per gap is more than slight`);
+  }
 }
 
 test('TEX-851: derived tagline (light and dark) and monochrome keep the exact icon and name and add only what the brief describes', () => {
@@ -1173,14 +1206,10 @@ test('TEX-851: derived tagline (light and dark) and monochrome keep the exact ic
     assert.ok(contrast(fill, bg) >= 4.5, `${f}: ${fill} on ${bg} = ${contrast(fill, bg).toFixed(2)}`);
     near(Number(t.attrs.x), Number(n.inkLeft.toFixed(2)), f + ' tagline starts under the T');
     near(Number(t.attrs.textLength), Number((n.inkRight - n.inkLeft).toFixed(2)), f + ' tagline fitted to the name width');
-    assert.equal(t.attrs.lengthAdjust, 'spacing', f + ' fitting changes letter spacing, not letter shapes');
-    // Slight letter spacing: the fitted width is about 0.56 em per character, wider than the
-    // roughly 0.5 em natural width of a regular sans font (an estimate; not rendered here).
-    const emPerChar = Number(t.attrs.textLength) / Number(t.attrs['font-size']) / 'Custom Software & AI Integration'.length;
-    assert.ok(emPerChar > 0.5 && emPerChar < 0.62, `${f}: ${emPerChar.toFixed(3)} em per character`);
-    const fs11 = Number(t.attrs['font-size']);
-    assert.ok(Number(t.attrs.y) - 0.75 * fs11 > n.bottom, f + ' tagline sits below the name descenders');
-    assert.ok(Number(t.attrs.y) + 0.25 * fs11 <= 80, f + ' tagline descenders inside the 80-unit canvas');
+    checkTaglineSpacing(t.attrs, f);
+    const fs = Number(t.attrs['font-size']);
+    assert.ok(Number(t.attrs.y) - 0.75 * fs > n.bottom, f + ' tagline sits below the name descenders');
+    assert.ok(Number(t.attrs.y) + 0.25 * fs <= 80, f + ' tagline descenders inside the 80-unit canvas');
   }
   const monoFills = new Set(fillAttrs(read(A3P.mono)));
   assert.deepEqual([...monoFills].sort(), [PALETTE.ink, PALETTE.white], 'monochrome uses only ink and white');
@@ -1252,6 +1281,19 @@ test('the TEX-851 checks fail for the intended reason on broken copies of the re
   // A T path that differs from the A3 icon is detected by the cell comparison.
   assert.notDeepEqual(polygonCells('M4 6H20V12H16V26H8V12H4Z'), polygonCells('M4 6H18V12H14V26H8V12H4Z'), 'A1-width T differs from A3');
   assert.throws(() => pathPoints('M4 6h14z'), /only absolute/, 'relative commands are rejected, not misread');
+  // TEX-853 correction: the spacing check fails for the intended reason on broken tagline settings.
+  const tAttrs = parseXml(read(A3P.taglineLight)).children.find((c) => c.name === 'text').attrs;
+  checkTaglineSpacing(tAttrs, 'real');
+  const spacingBroken = {
+    'TEX-853 defect: font size 11 (QA Chromium contracts the letters)': [{ ...tAttrs, 'font-size': '11' }, /Chromium 156, TEX-853 QA .* would contract the letters/],
+    'font size 10.5 (still contracts in a 0.6 em font)': [{ ...tAttrs, 'font-size': '10.5' }, /would contract the letters/],
+    'font size 8 (spacing far more than slight)': [{ ...tAttrs, 'font-size': '8' }, /is more than slight/],
+    'textLength narrowed to 180': [{ ...tAttrs, textLength: '180' }, /would contract the letters/],
+    'lengthAdjust changed to stretch glyphs': [{ ...tAttrs, lengthAdjust: 'spacingAndGlyphs' }, /not letter shapes/]
+  };
+  for (const [what, [bad, why]] of Object.entries(spacingBroken)) {
+    assert.throws(() => checkTaglineSpacing(bad, 'broken'), (e) => { assert.match(e.message, why, what); return true; }, what);
+  }
   const html = read(PREVIEW);
   checkA3Proposed(html);
   const pages = {
