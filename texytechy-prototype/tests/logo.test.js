@@ -140,7 +140,7 @@ test('every SVG is well-formed, self-contained and uses only basic shapes', () =
     assert.equal(svg.attrs.xmlns, SVG_NS, f + ' namespace');
     if (A3P_FILES.includes(f)) {
       // TEX-851: the CEO's serialization is kept exactly (no role or <title>; see the TEX-851 tests).
-      assert.match(svg.attrs.viewBox || '', /^0 0 279\.75 (64|80)\.00$/, f + ' viewBox');
+      assert.match(svg.attrs.viewBox || '', /^0 0 279\.75 64\.00$/, f + ' viewBox (TEX-856: the tagline versions are 64 high too)');
     } else {
       assert.match(svg.attrs.viewBox || '', /^0 0 \d+ \d+$/, f + ' viewBox');
       assert.equal(svg.attrs.role, 'img', f + ' role');
@@ -612,7 +612,7 @@ function expectedPanel(id) {
   }
   if (v === 'a3d') {
     // TEX-851: derived tagline on light and dark; derived monochrome on light only.
-    const tag = (f) => `<img class="logo-full" src="${f}" width="560" height="160" alt="Texytechy logo, selected A3 with tagline Custom Software and AI Integration, derived, full logo, ${mode} background">`;
+    const tag = (f) => `<img class="logo-full" src="${f}" width="560" height="128" alt="Texytechy logo, selected A3 with tagline Custom Software and AI Integration, derived, full logo, ${mode} background">`;
     const imgs = mode === 'light'
       ? [tag(A3P.taglineLight),
         `<img class="logo-full" src="${A3P.mono}" width="560" height="128" alt="Texytechy logo, selected A3 monochrome, derived, full logo, light background">`,
@@ -1145,11 +1145,13 @@ test('TEX-851: name geometry matches the brief (44 percent capital height, gap a
   near(n.bottom, 54.13, 'descender bottom');
 });
 
-// The tagline rule, as literal spec strings.
-const TAGLINE_ROOT = '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="80" viewBox="0 0 279.75 80.00">';
-const SUPPLIED_ROOT = '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="64" viewBox="0 0 279.75 64.00">';
-const taglineText = (fill) => `<text x="82.06" y="74" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" textLength="197.09" lengthAdjust="spacing" fill="${fill}">Custom Software &amp; AI Integration</text>`;
-const withTagline = (src, fill) => replaceOnce(replaceOnce(src, SUPPLIED_ROOT, TAGLINE_ROOT, 'root tag'), '</g></svg>', '</g>' + taglineText(fill) + '</svg>', 'end');
+// The tagline rule, as literal spec strings. TEX-856 (CEO correction 29 Dec 2026): name and
+// tagline together fit inside the icon height, so the canvas stays the supplied 64 units and only
+// the name group's translate changes (46.08 -> 34.56); its path data, fills and size are untouched.
+const SUPPLIED_NAME_G = '<g transform="translate(80.64 46.08)">';
+const TAGLINE_NAME_G = '<g transform="translate(80.64 34.56)">';
+const taglineText = (fill) => `<text x="82.06" y="56" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" textLength="197.09" lengthAdjust="spacing" fill="${fill}">Custom Software &amp; AI Integration</text>`;
+const withTagline = (src, fill) => replaceOnce(replaceOnce(src, SUPPLIED_NAME_G, TAGLINE_NAME_G, 'name group position'), '</g></svg>', '</g>' + taglineText(fill) + '</svg>', 'end');
 function expectedMono(light) {
   let s = replaceOnce(light, '<rect width="32" height="32" rx="7" fill="#0b5cad"/>', '<rect width="32" height="32" rx="7" fill="#14213d"/>', 'tile');
   s = replaceOnce(s, '<rect x="22" y="6" width="6" height="6" fill="#ffbf47"/>', '<rect x="22" y="6" width="6" height="6" fill="#ffffff"/>', 'spark');
@@ -1173,6 +1175,39 @@ const TAGLINE_ADVANCE_EM = {
   'Roboto': 14.8149,
   'Arimo (Arial / Liberation Sans widths)': 14.7852
 };
+// TEX-856: vertical ink extent of the tagline string, in em above / below the baseline (glyph
+// bounding boxes after layout, fontkit 3.1.1, same public font packages as above; the glyph is
+// named). lengthAdjust="spacing" moves letters only sideways, so these hold at any textLength.
+// 'Font box envelope' is the largest declared descent (Open Sans 0.293 em) rounded up to 0.30 em
+// and a 0.80 em top, so the fit also holds for a font whose 'g' reaches its full descent.
+const TAGLINE_INK_EM = {
+  'DejaVu Sans 2.37': { top: 0.7598, bottom: 0.2080 },
+  'DejaVu Sans Mono 2.37': { top: 0.7598, bottom: 0.2148 },
+  'Open Sans': { top: 0.7651, bottom: 0.2402 },
+  'Roboto': { top: 0.7603, bottom: 0.2085 },
+  'Arimo (Arial / Liberation Sans widths)': { top: 0.7246, bottom: 0.2075 },
+  'Font box envelope': { top: 0.80, bottom: 0.30 }
+};
+// The CEO's rule: name top no higher than the icon top, tagline bottom including descenders no
+// lower than the icon bottom, and the tagline clear of the name's descenders (no overlap).
+const MIN_NAME_TAGLINE_GAP = 2;
+function checkTaglineFitsIcon(src, f) {
+  const n = nameGeometry(src);
+  const svg = parseXml(src);
+  const t = svg.children.find((c) => c.name === 'text');
+  const iconTop = 0; const iconBottom = n.iconSize;
+  assert.equal(svg.attrs.viewBox, '0 0 279.75 64.00', f + ' canvas is the icon height');
+  assert.ok(n.top >= iconTop, `${f}: name top ${n.top.toFixed(2)} is higher than the icon top ${iconTop}`);
+  const y = Number(t.attrs.y); const fs = Number(t.attrs['font-size']);
+  for (const [font, em] of Object.entries(TAGLINE_INK_EM)) {
+    const inkTop = y - em.top * fs; const inkBottom = y + em.bottom * fs;
+    assert.ok(inkBottom <= iconBottom, `${f}: ${font} tagline bottom with descenders ${inkBottom.toFixed(2)} is lower than the icon bottom ${iconBottom}`);
+    assert.ok(inkTop - n.bottom >= MIN_NAME_TAGLINE_GAP, `${f}: ${font} tagline top ${inkTop.toFixed(2)} overlaps or touches the name descenders ${n.bottom.toFixed(2)}`);
+  }
+  assert.ok(Number(t.attrs.x) >= 0 && Number(t.attrs.x) + Number(t.attrs.textLength) <= 279.75, f + ' tagline inside the canvas width');
+  return { n, y, fs };
+}
+
 // lengthAdjust="spacing" spreads (textLength - natural width) over the gaps between letters.
 // "Slight positive letter spacing" here means more than 0 and at most 0.2 em per gap in every
 // reference font, so the fit never squeezes letters together (the TEX-853 defect at size 11).
@@ -1192,10 +1227,11 @@ function checkTaglineSpacing(attrs, f) {
 test('TEX-851: derived tagline (light and dark) and monochrome keep the exact icon and name and add only what the brief describes', () => {
   const light = readBytes(FIXTURE).toString('ascii');
   const dark = expectedDark(light);
-  assert.equal(read(A3P.taglineLight), withTagline(light, PALETTE.slate), 'tagline light = exact light + 80-unit canvas + grey tagline');
-  assert.equal(read(A3P.taglineDark), withTagline(dark, PALETTE.mist), 'tagline dark = exact dark + 80-unit canvas + light grey tagline');
+  assert.equal(read(A3P.taglineLight), withTagline(light, PALETTE.slate), 'tagline light = exact light, name moved up, grey tagline');
+  assert.equal(read(A3P.taglineDark), withTagline(dark, PALETTE.mist), 'tagline dark = exact dark, name moved up, light grey tagline');
   assert.equal(read(A3P.mono), expectedMono(light), 'monochrome = exact light with ink tile, white spark, ink name');
   const n = nameGeometry(light);
+  const supplied = nameGeometry(light);
   for (const [f, bg, fill] of [[A3P.taglineLight, LIGHT_BG, PALETTE.slate], [A3P.taglineDark, DARK_BG, PALETTE.mist]]) {
     const svg = parseXml(read(f));
     const t = svg.children.find((c) => c.name === 'text');
@@ -1207,13 +1243,30 @@ test('TEX-851: derived tagline (light and dark) and monochrome keep the exact ic
     near(Number(t.attrs.x), Number(n.inkLeft.toFixed(2)), f + ' tagline starts under the T');
     near(Number(t.attrs.textLength), Number((n.inkRight - n.inkLeft).toFixed(2)), f + ' tagline fitted to the name width');
     checkTaglineSpacing(t.attrs, f);
-    const fs = Number(t.attrs['font-size']);
-    assert.ok(Number(t.attrs.y) - 0.75 * fs > n.bottom, f + ' tagline sits below the name descenders');
-    assert.ok(Number(t.attrs.y) + 0.25 * fs <= 80, f + ' tagline descenders inside the 80-unit canvas');
+    // TEX-856: inside the icon height; the name keeps its size, width and x position, only moved up.
+    const g = checkTaglineFitsIcon(read(f), f).n;
+    for (const k of ['inkLeft', 'inkRight', 'capHeight', 'scale']) { near(g[k], supplied[k], `${f} name ${k} unchanged`); }
+    near(g.bottom - g.top, supplied.bottom - supplied.top, f + ' name height unchanged');
   }
   const monoFills = new Set(fillAttrs(read(A3P.mono)));
   assert.deepEqual([...monoFills].sort(), [PALETTE.ink, PALETTE.white], 'monochrome uses only ink and white');
   assert.deepEqual(fillAttrs(read(A3P.mono)), ['#14213d', '#ffffff', '#ffffff', '#14213d', '#14213d'], 'ink tile, white T and spark, ink name');
+});
+
+test('TEX-856: tagline versions (light and dark) fit name and tagline inside the 64-unit icon height, descenders included', () => {
+  for (const f of [A3P.taglineLight, A3P.taglineDark]) {
+    const { n, y, fs } = checkTaglineFitsIcon(read(f), f);
+    // Exact path geometry of the name in common SVG units (icon 0..64).
+    near(n.top, 6.40, f + ' name top (T and h tops)');
+    near(n.bottom, 42.61, f + ' name bottom (y descenders)');
+    assert.equal(y, 56, f + ' tagline baseline');
+    assert.equal(fs, 10, f + ' tagline size kept at 10 (positive tracking, TEX-853)');
+    // Worst case over the reference fonts and the font box envelope.
+    const lowest = Math.max(...Object.values(TAGLINE_INK_EM).map((e) => y + e.bottom * fs));
+    const highest = Math.min(...Object.values(TAGLINE_INK_EM).map((e) => y - e.top * fs));
+    near(lowest, 59, f + ' lowest possible tagline ink (envelope)');
+    near(highest, 48, f + ' highest possible tagline ink (envelope)');
+  }
 });
 
 // Preview page parts for TEX-851.
@@ -1234,7 +1287,7 @@ function checkA3Proposed(html) {
     assert.ok(p(id).includes(`class="logo-h32" src="${f}" width="140" height="32"`), `${id}: 32 px-high logo`);
     assert.ok(p(id).includes(`class="logo-full" src="${f}" width="560" height="128"`), `${id}: full logo`);
   }
-  for (const [id, f] of [['a3d-light', A3P.taglineLight], ['a3d-dark', A3P.taglineDark]]) { assert.ok(p(id).includes(`class="logo-full" src="${f}" width="560" height="160"`), `${id}: tagline full logo`); }
+  for (const [id, f] of [['a3d-light', A3P.taglineLight], ['a3d-dark', A3P.taglineDark]]) { assert.ok(p(id).includes(`class="logo-full" src="${f}" width="560" height="128"`), `${id}: tagline full logo`); }
   assert.ok(!p('a3d-dark').includes(A3P.mono), 'monochrome (ink) is not shown on the dark ink panel');
   for (const id of ['a3p-light', 'a3p-dark']) {
     for (const size of [128, 64, 32, 16]) { assert.ok(p(id).includes(`src="${ICONS.A3}" width="${size}" height="${size}" alt="Selected A3 icon, ${size <= 32 ? 'exactly ' : ''}${size} px`), `${id}: icon ${size} px`); }
@@ -1246,6 +1299,8 @@ function checkA3Proposed(html) {
   assert.match(tp, /44 percent of the 64-unit icon height/, 'capital height stated');
   const td = sectionText(html, 'a3-derived');
   assert.match(td, /Derived from the description, not exact supplied artwork\./, 'derived versions labelled');
+  assert.match(td, /TEX-856 correction: name and tagline together fit inside the 64-unit icon height\./, 'tagline fit stated');
+  assert.doesNotMatch(td, /80 units high/, 'old 80-unit canvas note removed');
   assert.match(pageText(elementById(html, 'a3-derived-title').inner), /derived from the CEO's description/, 'derived heading');
   const css = read('brand/logo-preview.css');
   assert.match(css, /\.logo-h32 \{ display: block; width: 140px; height: 32px;/, '32 px-high logo box keeps 280:64');
@@ -1294,9 +1349,26 @@ test('the TEX-851 checks fail for the intended reason on broken copies of the re
   for (const [what, [bad, why]] of Object.entries(spacingBroken)) {
     assert.throws(() => checkTaglineSpacing(bad, 'broken'), (e) => { assert.match(e.message, why, what); return true; }, what);
   }
+  // TEX-856: the fit check fails for the intended reason on broken tagline layouts.
+  const tagSrc = read(A3P.taglineLight);
+  checkTaglineFitsIcon(tagSrc, 'real');
+  const fitBroken = {
+    'TEX-851 baseline layout (80-unit canvas, tagline at 74)': [tagSrc.replace('viewBox="0 0 279.75 64.00"', 'viewBox="0 0 279.75 80.00"').replace(TAGLINE_NAME_G, SUPPLIED_NAME_G).replace(' y="56" ', ' y="74" '), /canvas is the icon height/],
+    'tagline at 74 on the 64-unit canvas': [tagSrc.replace(' y="56" ', ' y="74" '), /bottom with descenders 76\.\d+ is lower than the icon bottom 64/],
+    'baseline inside but g descender below the icon (y 62)': [tagSrc.replace(' y="56" ', ' y="62" '), /DejaVu Sans 2\.37 tagline bottom with descenders 64\.08 is lower/],
+    'descender only outside in the font box envelope (y 61.2)': [tagSrc.replace(' y="56" ', ' y="61.2" '), /Font box envelope tagline bottom with descenders 64\.20 is lower/],
+    'name left at the primary position (overlaps the tagline)': [tagSrc.replace(TAGLINE_NAME_G, SUPPLIED_NAME_G), /overlaps or touches the name descenders 54\.13/],
+    'name moved above the icon top': [tagSrc.replace(TAGLINE_NAME_G, '<g transform="translate(80.64 27.00)">'), /name top -1\.16 is higher than the icon top 0/]
+  };
+  for (const [what, [bad, why]] of Object.entries(fitBroken)) {
+    assert.notEqual(bad, tagSrc, what + ' changed the file');
+    assert.throws(() => checkTaglineFitsIcon(bad, 'broken'), (e) => { assert.match(e.message, why, what); return true; }, what);
+  }
   const html = read(PREVIEW);
   checkA3Proposed(html);
   const pages = {
+    'tagline shown in the old 560x160 box': [html.replace(`class="logo-full" src="${A3P.taglineDark}" width="560" height="128"`, `class="logo-full" src="${A3P.taglineDark}" width="560" height="160"`), /shown at 560x160/],
+    'fit note removed': [html.replace('name and tagline together fit inside the 64-unit icon height', 'name and tagline sit under each other'), /tagline fit stated/],
     'derived label removed': [html.replace('Derived from the description, not exact supplied artwork.', 'Final artwork.'), /derived versions labelled/],
     'sizing contradiction note removed': [html.replace('The file is kept exactly as supplied and not corrected.', ''), /source sizing contradiction reported/],
     'small logo squeezed to 132 px': [html.replace(`class="logo-h32" src="${A3P.dark}" width="140" height="32"`, `class="logo-h32" src="${A3P.dark}" width="132" height="32"`), /shown at 132x32/],

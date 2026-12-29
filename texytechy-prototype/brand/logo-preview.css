@@ -70,7 +70,7 @@
 .selected-summary { padding: 0.75rem 1rem; border: 2px solid #0b5cad; border-radius: var(--radius); background: #ffffff; }
 
 /* TEX-851: proposed A3 with the CEO's adjustments, and the derived tagline and monochrome versions.
-   Each size keeps the file's own width:height proportion (280:64, tagline 280:80). */
+   Each size keeps the file's own width:height proportion (280:64, also the tagline since TEX-856). */
 .logo-full { display: block; width: 100%; max-width: 560px; height: auto; margin-bottom: 1rem; }
 .logo-h32 { display: block; width: 140px; height: 32px; margin-bottom: 1rem; }
 .chip.slate { background: #3d4a63; }
