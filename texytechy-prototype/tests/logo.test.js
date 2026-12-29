@@ -1,5 +1,6 @@
 'use strict';
-// TEX-823 (+ TEX-833 revised concept A2, TEX-842 A1 refinements A3 and A4, TEX-847 A3 selected by the CEO): static checks for the logo/icon SVG files in brand/ and the
+// TEX-823 (+ TEX-833 revised concept A2, TEX-842 A1 refinements A3 and A4, TEX-847 A3 selected by the CEO,
+// TEX-851 the CEO's exact A3 adjustments with derived tagline and monochrome versions): static checks for the logo/icon SVG files in brand/ and the
 // preview page logo-preview.html. Built-in modules only. These checks read
 // the files as text; they do not render anything (see the PR for the
 // separate raster/browser evidence and its limits).
@@ -23,9 +24,19 @@ const LOGOS = {
   A4: { light: 'brand/texytechy-logo-a4.svg', dark: 'brand/texytechy-logo-a4-dark.svg' },
   B: { light: 'brand/texytechy-logo-b.svg', dark: 'brand/texytechy-logo-b-dark.svg' }
 };
+// TEX-851: the CEO-supplied A3 logo (light, exact bytes), its dark version (two fills changed) and
+// the versions derived from it. They keep the supplied serialization, which has no role or <title>;
+// on the preview page each one is an <img> with alt text.
+const A3P = {
+  light: 'brand/texytechy-logo-a3-proposed.svg', dark: 'brand/texytechy-logo-a3-proposed-dark.svg',
+  taglineLight: 'brand/texytechy-logo-a3-proposed-tagline.svg', taglineDark: 'brand/texytechy-logo-a3-proposed-tagline-dark.svg',
+  mono: 'brand/texytechy-logo-a3-proposed-mono.svg'
+};
+const A3P_FILES = Object.values(A3P);
 const SVGS = fs.readdirSync(path.join(ROOT, 'brand')).filter((f) => f.endsWith('.svg')).map((f) => 'brand/' + f).sort();
 const ALLOWED_ELEMENTS = new Set(['svg', 'title', 'desc', 'g', 'rect', 'path', 'circle', 'text', 'tspan']);
-const PALETTE = { ink: '#14213d', brand: '#0b5cad', amber: '#ffbf47', white: '#ffffff', sky: '#8cc0ff' };
+// slate and mist (website --ink-soft and --border) are used only by the TEX-851 derived tagline.
+const PALETTE = { ink: '#14213d', brand: '#0b5cad', amber: '#ffbf47', white: '#ffffff', sky: '#8cc0ff', slate: '#3d4a63', mist: '#c9d1de' };
 const DARK_BG = '#14213d';
 const LIGHT_BG = '#ffffff';
 const WIDE_FONT_EM = 5.6;
@@ -116,9 +127,9 @@ test('the parser rejects broken markup (so the validity checks can fail)', () =>
   assert.equal(contrast('#000000', '#ffffff').toFixed(1), '21.0');
 });
 
-test('brand/ holds exactly the fifteen expected SVG files', () => {
-  assert.equal(SVGS.length, 15);
-  assert.deepEqual(SVGS, [...Object.values(ICONS), ...Object.values(LOGOS).flatMap((l) => [l.light, l.dark])].sort());
+test('brand/ holds exactly the twenty expected SVG files', () => {
+  assert.equal(SVGS.length, 20);
+  assert.deepEqual(SVGS, [...Object.values(ICONS), ...Object.values(LOGOS).flatMap((l) => [l.light, l.dark]), ...A3P_FILES].sort());
 });
 
 test('every SVG is well-formed, self-contained and uses only basic shapes', () => {
@@ -127,13 +138,18 @@ test('every SVG is well-formed, self-contained and uses only basic shapes', () =
     const svg = parseXml(src);
     assert.equal(svg.name, 'svg', f);
     assert.equal(svg.attrs.xmlns, SVG_NS, f + ' namespace');
-    assert.match(svg.attrs.viewBox || '', /^0 0 \d+ \d+$/, f + ' viewBox');
-    assert.equal(svg.attrs.role, 'img', f + ' role');
-    const title = svg.children.find((c) => c.name === 'title');
-    assert.ok(title && /Texytechy/.test(title.text), f + ' has a <title> naming Texytechy');
-    assert.equal(typeof title.attrs.id, 'string', f + ' <title> has an id');
-    assert.match(title.attrs.id, /^[A-Za-z_][\w.-]*$/, f + ' <title> id is a non-empty name');
-    assert.equal(svg.attrs['aria-labelledby'], title.attrs.id, f + ' aria-labelledby points at the <title> id');
+    if (A3P_FILES.includes(f)) {
+      // TEX-851: the CEO's serialization is kept exactly (no role or <title>; see the TEX-851 tests).
+      assert.match(svg.attrs.viewBox || '', /^0 0 279\.75 (64|80)\.00$/, f + ' viewBox');
+    } else {
+      assert.match(svg.attrs.viewBox || '', /^0 0 \d+ \d+$/, f + ' viewBox');
+      assert.equal(svg.attrs.role, 'img', f + ' role');
+      const title = svg.children.find((c) => c.name === 'title');
+      assert.ok(title && /Texytechy/.test(title.text), f + ' has a <title> naming Texytechy');
+      assert.equal(typeof title.attrs.id, 'string', f + ' <title> has an id');
+      assert.match(title.attrs.id, /^[A-Za-z_][\w.-]*$/, f + ' <title> id is a non-empty name');
+      assert.equal(svg.attrs['aria-labelledby'], title.attrs.id, f + ' aria-labelledby points at the <title> id');
+    }
     for (const el of all(svg)) {
       assert.ok(ALLOWED_ELEMENTS.has(el.name), `${f}: element <${el.name}> not allowed`);
       for (const [k, v] of Object.entries(el.attrs)) {
@@ -149,7 +165,7 @@ test('every SVG is well-formed, self-contained and uses only basic shapes', () =
 
 test('every fill is from the website palette', () => {
   const css = read('assets/styles.css');
-  for (const [name, hex] of Object.entries({ ink: PALETTE.ink, brand: PALETTE.brand, focus: PALETTE.amber })) {
+  for (const [name, hex] of Object.entries({ ink: PALETTE.ink, brand: PALETTE.brand, focus: PALETTE.amber, 'ink-soft': PALETTE.slate, border: PALETTE.mist })) {
     assert.ok(css.includes(`--${name}: ${hex};`), `styles.css still defines --${name}: ${hex}`);
   }
   const allowed = new Set(Object.values(PALETTE));
@@ -557,7 +573,7 @@ function anyClassTokens(tag) {
   return m ? (m[1] ?? m[2] ?? m[3]).trim().split(/\s+/).filter(Boolean) : [];
 }
 const openingTags = (s) => [...s.matchAll(/<([a-zA-Z][\w-]*)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g)];
-const PANEL_SECTIONS = { 'refine-compare': 'rc', 'concept-a3': 'a3', 'concept-a4': 'a4', 'concept-a2': 'a2', 'favicon-compare': 'cmp', 'concept-a': 'a', 'concept-b': 'b' };
+const PANEL_SECTIONS = { 'concept-a3-proposed': 'a3p', 'a3-derived': 'a3d', 'refine-compare': 'rc', 'concept-a3': 'a3', 'concept-a4': 'a4', 'concept-a2': 'a2', 'favicon-compare': 'cmp', 'concept-a': 'a', 'concept-b': 'b' };
 // TEX-842: the all-versions favicon comparison, in this order.
 const RC_ICONS = [['A1', ICONS.A, 'Earlier A1'], ['A2', ICONS.A2, 'Revised A2'], ['A3', ICONS.A3, 'Selected A3'], ['A4', ICONS.A4, 'Refined A4']];
 const PANEL_IDS = Object.values(PANEL_SECTIONS).flatMap((v) => [`${v}-light`, `${v}-dark`]);
@@ -578,9 +594,35 @@ function expectedPanel(id) {
     const title = mode === 'light' ? 'Light' : 'Dark';
     return { imgs, text: `${title} background A1 32 px A2 32 px A1 16 px A2 16 px A1 | Texytechy A2 | Texytechy` };
   }
+  if (v === 'a3p') {
+    // TEX-851: the CEO-adjusted A3 logo (full and 32 px high) and the unchanged A3 icon.
+    const logo = A3P[mode]; const icon = ICONS.A3; const sfx = mode === 'dark' ? ', dark background' : '';
+    return {
+      imgs: [
+        `<img class="logo-full" src="${logo}" width="560" height="128" alt="Texytechy logo, selected A3 with the CEO adjustments, full logo, ${mode} background">`,
+        `<img class="logo-h32" src="${logo}" width="140" height="32" alt="Texytechy logo, selected A3 with the CEO adjustments, 32 px high, ${mode} background">`,
+        `<img src="${icon}" width="128" height="128" alt="Selected A3 icon, 128 px${sfx}">`,
+        `<img src="${icon}" width="64" height="64" alt="Selected A3 icon, 64 px${sfx}">`,
+        `<img class="exact" src="${icon}" width="32" height="32" alt="Selected A3 icon, exactly 32 px${sfx}">`,
+        `<img class="exact" src="${icon}" width="16" height="16" alt="Selected A3 icon, exactly 16 px${sfx}">`,
+        `<img class="exact" src="${icon}" width="16" height="16" alt="">`
+      ],
+      text: `On a ${mode} background 128 px 64 px 32 px 16 px Texytechy | Home`
+    };
+  }
+  if (v === 'a3d') {
+    // TEX-851: derived tagline on light and dark; derived monochrome on light only.
+    const tag = (f) => `<img class="logo-full" src="${f}" width="560" height="160" alt="Texytechy logo, selected A3 with tagline Custom Software and AI Integration, derived, full logo, ${mode} background">`;
+    const imgs = mode === 'light'
+      ? [tag(A3P.taglineLight),
+        `<img class="logo-full" src="${A3P.mono}" width="560" height="128" alt="Texytechy logo, selected A3 monochrome, derived, full logo, light background">`,
+        `<img class="logo-h32" src="${A3P.mono}" width="140" height="32" alt="Texytechy logo, selected A3 monochrome, derived, 32 px high, light background">`]
+      : [tag(A3P.taglineDark)];
+    return { imgs, text: `On a ${mode} background` };
+  }
   const variant = { a2: 'A2', a3: 'A3', a4: 'A4', a: 'A', b: 'B' }[v];
   const logo = LOGOS[variant][mode]; const icon = ICONS[variant];
-  const logoName = { A2: 'revised concept A2', A3: 'selected concept A3', A4: 'refined concept A4', A: 'concept A', B: 'concept B' }[variant];
+  const logoName = { A2: 'revised concept A2', A3: 'concept A3 before the CEO adjustments', A4: 'refined concept A4', A: 'concept A', B: 'concept B' }[variant];
   const iconName = { A2: 'Revised A2 icon', A3: 'Selected A3 icon', A4: 'Refined A4 icon', A: 'Concept A icon', B: 'Concept B icon' }[variant];
   const sfx = mode === 'dark' ? ', dark background' : '';
   return {
@@ -839,11 +881,14 @@ test('the TEX-842 checks fail for the intended reason on broken copies of the re
 // ---------- TEX-847: the CEO selected Option A3 ----------
 
 const classTokens = (tag) => anyClassTokens(tag).map((c) => c.toLowerCase());
-const A3_FILES = [ICONS.A3, LOGOS.A3.light, LOGOS.A3.dark];
+// Images described as the selected A3: the unchanged A3 icon and the TEX-851 CEO-adjusted logo files.
+// The TEX-842 A3 logo files (system-font wordmark) are shown as "before the CEO adjustments".
+const SELECTED_SRCS = [ICONS.A3, ...A3P_FILES];
 
-// A3 is marked selected in exactly one place per role, its icon is the only favicon, every A3
-// image says "selected" and no other option does, and the page reports the pending adjustments
-// and the preview-only scope.
+// A3 is marked selected in exactly one place per role (since TEX-851 the section with the CEO's
+// adjustments), its unchanged icon is the only favicon, every selected-A3 image says "selected" and
+// no other image does, the page reports the CEO's adjustments as supplied and applied (no longer
+// pending) and keeps the preview-only scope.
 function checkSelection(html) {
   const icons = [...html.matchAll(/<link\b[^>]*\brel\s*=\s*["']?[^"'>]*\bicon\b[^>]*>/gi)].map((m) => m[0]);
   assert.deepEqual(icons, ['<link rel="icon" type="image/svg+xml" href="brand/texytechy-icon-a3.svg">'], 'exactly one favicon link, the selected A3 icon');
@@ -855,27 +900,27 @@ function checkSelection(html) {
   ], 'favicon file holds the unchanged A3 artwork');
   // Exactly one section is the selected one, and it is A3.
   const selectedSections = openingTags(html).filter(([tag, name]) => name.toLowerCase() === 'section' && classTokens(tag).includes('selected')).map(([tag]) => tag);
-  assert.deepEqual(selectedSections, ['<section class="concept selected" id="concept-a3" aria-labelledby="concept-a3-title">'], 'only the A3 section is marked selected');
-  // Badges: one in the A3 heading, one in the summary at the top; none in any other section.
-  const a3 = elementById(html, 'concept-a3');
-  const h2 = elementById(html, 'concept-a3-title');
-  assert.ok(h2.start > a3.start && h2.end < a3.end, 'the A3 heading is inside the A3 section');
-  assert.match(pageText(h2.inner).trim(), /^Selected Concept A, refined version \(A3\): Spark T with even strokes$/, 'A3 heading says Selected');
+  assert.deepEqual(selectedSections, ['<section class="concept selected" id="concept-a3-proposed" aria-labelledby="concept-a3-proposed-title">'], 'only the adjusted A3 section is marked selected');
+  // Badges: one in the adjusted A3 heading, one in the summary at the top; none in any other section.
+  const a3 = elementById(html, 'concept-a3-proposed');
+  const h2 = elementById(html, 'concept-a3-proposed-title');
+  assert.ok(h2.start > a3.start && h2.end < a3.end, 'the A3 heading is inside the adjusted A3 section');
+  assert.match(pageText(h2.inner).trim(), /^Selected Option A3 with the CEO's adjustments \(proposed\)$/, 'A3 heading says Selected');
   const summary = elementById(html, 'selected-status');
   const badge = '<span class="selected-badge">Selected</span>';
   assert.equal(html.split('selected-badge').length - 1, 2, 'exactly two selected badges');
   assert.ok(h2.inner.includes(badge) && summary.inner.includes(badge), 'badges sit in the A3 heading and the summary');
-  for (const id of ['refine-compare', 'concept-a4', 'concept-a2', 'favicon-compare', 'concept-a', 'concept-b']) {
+  for (const id of ['a3-derived', 'refine-compare', 'concept-a3', 'concept-a4', 'concept-a2', 'favicon-compare', 'concept-a', 'concept-b']) {
     const sec = elementById(html, id);
     assert.ok(!sec.inner.includes('selected-badge'), `${id} carries no selected badge`);
     for (const m of sec.inner.matchAll(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/gi)) { assert.doesNotMatch(m[1], /selected|chosen/i, `${id} heading does not claim selection`); }
   }
-  // Accessibility text: every described A3 image says "selected"; no other image does.
+  // Accessibility text: every described selected-A3 image says "selected"; no other image does.
   for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
     const src = /\ssrc="([^"]*)"/.exec(m[0])[1];
     const alt = /\salt="([^"]*)"/.exec(m[0])[1];
-    if (A3_FILES.includes(src)) {
-      if (alt) { assert.match(alt, /^(Selected A3 icon|Texytechy logo, selected concept A3), /, `A3 image alt says selected: ${m[0]}`); }
+    if (SELECTED_SRCS.includes(src)) {
+      if (alt) { assert.match(alt, /^(Selected A3 icon, |Texytechy logo, selected A3 (with the CEO adjustments, |with tagline Custom Software and AI Integration, derived, |monochrome, derived, ))/, `A3 image alt says selected: ${m[0]}`); }
     } else {
       assert.doesNotMatch(alt, /selected|chosen/i, `only A3 images are described as selected: ${m[0]}`);
     }
@@ -885,9 +930,10 @@ function checkSelection(html) {
   assert.match(t, /The selected A3 icon is the icon of this browser tab\./, 'page copy names the A3 favicon');
   assert.doesNotMatch(t, /A1 icon is the icon of this browser tab/, 'no stale A1 favicon claim');
   assert.match(t, /A1, A2, A4 and Concept B stay on this page for comparison only\./, 'other options kept for comparison');
-  // The adjustments the CEO mentioned are reported as pending, not invented.
-  assert.match(t, /Small adjustments to A3: pending\./, 'choices list: adjustments pending');
-  assert.match(sectionText(html, 'concept-a3'), /Small adjustments mentioned by the CEO are pending: their exact text was not available, so none have been made/, 'A3 note: adjustments pending');
+  // TEX-851: the CEO supplied the exact adjustments; the page reports them as applied, not pending.
+  assert.match(t, /Adjustments to A3: supplied by the CEO \(TEX-850\) and applied in the proposed A3 logo, using the CEO's exact SVG file/, 'choices list: adjustments supplied and applied');
+  assert.doesNotMatch(t, /pending|not (yet )?(been )?received|not available/i, 'no stale pending-adjustment claim');
+  assert.match(sectionText(html, 'concept-a3'), /before the adjustments\. This is the TEX-842 artwork, kept for comparison\./, 'A3 note: TEX-842 artwork before the adjustments');
   // Preview-only scope: no rollout or adoption claim.
   assert.match(sectionText(html, 'concept-a3'), /The selection applies to this preview only: the website pages are unchanged/, 'A3 note: preview only');
   assert.doesNotMatch(t, /\b(adopted as|is the official|final logo|brand launch|rolled out|now live|trademark (is )?cleared)\b/i, 'no adoption, rollout or clearance claim');
@@ -901,10 +947,13 @@ test('TEX-847: A3 is marked selected, is the page favicon and is described consi
   for (const v of ['A', 'A2', 'A4', 'B']) {
     for (const f of [ICONS[v], LOGOS[v].light, LOGOS[v].dark]) { assert.ok(pageRefs(html).includes(f), `${v} still shown: ${f}`); }
   }
-  // README documents the selection and the pending adjustments.
+  // README documents the selection and (TEX-851) the supplied adjustments, no longer pending.
   const readme = read('README.md');
   assert.match(readme, /CEO selected Option A3/, 'README names the selection');
-  assert.match(readme, /adjustments[^.]*pending/i, 'README reports the adjustments as pending');
+  const logoReadme = readme.slice(readme.indexOf('## Logo and icon prototype'), readme.indexOf('\n## ', readme.indexOf('## Logo and icon prototype') + 1));
+  assert.ok(logoReadme.length > 100, 'README has a logo section');
+  assert.match(logoReadme, /exact adjustments/i, 'README reports the CEO adjustments as supplied');
+  assert.doesNotMatch(logoReadme, /\bpending\b/i, 'README logo section has no stale pending claim');
 });
 
 test('the TEX-847 selection checks fail for the intended reason on broken copies of the real page', () => {
@@ -914,17 +963,307 @@ test('the TEX-847 selection checks fail for the intended reason on broken copies
   const pages = {
     'favicon back to A1': [html.replace(fav, fav.replace('-a3.svg', '.svg')), /exactly one favicon link, the selected A3 icon/],
     'a second favicon link': [html.replace(fav, fav + '\n  <link rel="icon" href="brand/texytechy-icon-a4.svg">'), /exactly one favicon link/],
-    'selected class moved to A4': [html.replace('class="concept selected" id="concept-a3"', 'class="concept" id="concept-a3"').replace('class="concept" id="concept-a4"', 'class="concept selected" id="concept-a4"'), /only the A3 section is marked selected/],
-    'badge removed from the A3 heading': [html.replace('<h2 id="concept-a3-title"><span class="selected-badge">Selected</span> ', '<h2 id="concept-a3-title">'), /A3 heading says Selected/],
+    'selected class moved to A4': [html.replace('class="concept selected" id="concept-a3-proposed"', 'class="concept" id="concept-a3-proposed"').replace('class="concept" id="concept-a4"', 'class="concept selected" id="concept-a4"'), /only the adjusted A3 section is marked selected/],
+    'selected class moved back to the pre-adjustment A3': [html.replace('class="concept selected" id="concept-a3-proposed"', 'class="concept" id="concept-a3-proposed"').replace('class="concept" id="concept-a3"', 'class="concept selected" id="concept-a3"'), /only the adjusted A3 section is marked selected/],
+    'badge removed from the A3 heading': [html.replace('<h2 id="concept-a3-proposed-title"><span class="selected-badge">Selected</span> ', '<h2 id="concept-a3-proposed-title">'), /A3 heading says Selected/],
+    'pre-adjustment A3 logo described as selected': [html.replace('alt="Texytechy logo, concept A3 before the CEO adjustments, large, light background"', 'alt="Texytechy logo, selected concept A3, large, light background"'), /only A3 images are described as selected/],
+    'derived tagline alt does not say selected': [html.replace('alt="Texytechy logo, selected A3 with tagline Custom Software and AI Integration, derived, full logo, dark background"', 'alt="Texytechy logo with tagline, derived, full logo, dark background"'), /A3 image alt says selected/],
     'A4 heading claims selection': [html.replace('<h2 id="concept-a4-title">', '<h2 id="concept-a4-title">Selected '), /concept-a4 heading does not claim selection/],
     'an A3 alt text reverted to Refined': [html.replace('alt="Selected A3 icon, 128 px"', 'alt="Refined A3 icon, 128 px"'), /A3 image alt says selected/],
     'A4 image described as selected': [html.replace('alt="Refined A4 icon, 128 px"', 'alt="Selected A4 icon, 128 px"'), /only A3 images are described as selected/],
     'stale A1 favicon copy': [html.replace('The selected A3 icon is the icon of this browser tab.', 'The earlier A1 icon is the icon of this browser tab.'), /page copy names the A3 favicon/],
-    'pending adjustments dropped from the choices': [html.replace('Small adjustments to A3: pending.', 'Small adjustments to A3: done.'), /choices list: adjustments pending/],
-    'rollout claimed': [html.replace('Go to the selected A3</a>.', 'Go to the selected A3</a>. A3 is now live on the website.'), /no adoption, rollout or clearance claim/]
+    'adjustments reported as pending again': [html.replace('Adjustments to A3: supplied by the CEO (TEX-850) and applied', 'Adjustments to A3: pending (TEX-850) and applied'), /choices list: adjustments supplied and applied/],
+    'stale pending note restored in the A3 section': [html.replace('This is the TEX-842 artwork, kept for comparison.', 'This is the TEX-842 artwork, kept for comparison. Small adjustments are pending.'), /no stale pending-adjustment claim/],
+    'rollout claimed': [html.replace('Go to the proposed A3 logo</a>.', 'Go to the proposed A3 logo</a>. A3 is now live on the website.'), /no adoption, rollout or clearance claim/]
   };
   for (const [what, [bad, why]] of Object.entries(pages)) {
     assert.notEqual(bad, html, what + ' changed the page');
     assert.throws(() => checkSelection(bad), (e) => { assert.match(e.message, why, what); return true; }, what);
+  }
+});
+
+// ---------- TEX-851: the CEO's exact A3 adjustments (TEX-845, relayed in TEX-850) ----------
+//
+// Source of truth: tests/fixtures/ceo-a3-supplied-light.svg holds the one-line SVG literal from
+// the CEO brief, copied from the brief by hand and separately from the brand file (it is never
+// generated from the implementation). Its SHA-256 and length are pinned below so a change to
+// the fixture itself is also caught.
+// Newline policy: the supplied literal is one line; the fixture and the brand file are exactly
+// that line with NO trailing newline, no carriage return and no byte-order mark. The
+// texytechy-prototype/.gitattributes marks these files -text so git never converts them.
+const crypto = require('node:crypto');
+const FIXTURE = 'tests/fixtures/ceo-a3-supplied-light.svg';
+const FIXTURE_SHA256 = 'eb7d3ef8f5841cc46d2b2ef7637b722b0d5d5aff0c144fd56990429d9d2505e4';
+const FIXTURE_BYTES = 2709;
+// texytechy-icon-a3.svg as committed in fa5b11aa68f12d3c32727280e36a8fe85d52dc13 (TEX-842/TEX-847).
+const ICON_A3_SHA256 = '638e42fa332e524430c9093a5adb52fc410a5d20441efb13aebb32af42604f91';
+const readBytes = (f) => fs.readFileSync(path.join(ROOT, f));
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+const dAttrs = (src) => [...src.matchAll(/\sd="([^"]*)"/g)].map((m) => m[1]);
+const fillAttrs = (src) => [...src.matchAll(/\sfill="([^"]*)"/g)].map((m) => m[1]);
+
+// The CEO's dark-version rule, written out as literal anchors (not read from the implementation):
+// FIRST name path fill 14213d -> ffffff, SECOND name path fill 0b5cad -> 8cc0ff, nothing else.
+const NAME1_FILL = '" fill="#14213d"/><path d="M12.91 ';
+const NAME2_FILL = '" fill="#0b5cad" transform="translate(92.13 0)"/>';
+function replaceOnce(s, from, to, what) {
+  assert.equal(s.split(from).length - 1, 1, `${what}: anchor occurs exactly once`);
+  return s.replace(from, () => to);
+}
+function expectedDark(light) {
+  const a = replaceOnce(light, NAME1_FILL, '" fill="#ffffff"/><path d="M12.91 ', 'first name path fill');
+  return replaceOnce(a, NAME2_FILL, '" fill="#8cc0ff" transform="translate(92.13 0)"/>', 'second name path fill');
+}
+// Differences between two equal-length strings, as [start, end) spans.
+function diffSpans(a, b) {
+  assert.equal(a.length, b.length, 'same length');
+  const spans = [];
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) { continue; }
+    const last = spans[spans.length - 1];
+    if (last && last[1] >= i - 1) { last[1] = i + 1; } else { spans.push([i, i + 1]); }
+  }
+  return spans;
+}
+// The dark file must equal the light literal with exactly the two targeted fill replacements.
+function checkDark(light, dark) {
+  assert.equal(dark, expectedDark(light), 'dark = supplied light with exactly the two name fill replacements');
+  const spans = diffSpans(light, dark);
+  assert.equal(spans.length, 2, 'dark differs from light in exactly two places');
+  const name1At = light.indexOf('<path d="M1.42 ');
+  const name2At = light.indexOf('<path d="M12.91 ');
+  assert.ok(name1At > 0 && name2At > name1At, 'name paths found');
+  for (const [k, [s, e]] of spans.entries()) {
+    const fillAt = light.lastIndexOf(' fill="#', s);
+    assert.ok(fillAt > (k === 0 ? name1At : name2At) && s >= fillAt + 8 && e <= fillAt + 14, `difference ${k + 1} is inside name path ${k + 1}'s fill value`);
+  }
+  assert.deepEqual(fillAttrs(dark).slice(0, 3), fillAttrs(light).slice(0, 3), 'icon fills unchanged');
+}
+
+// Minimal absolute SVG path reader for the supplied outlines (M, L, H, V, C, Z only).
+function pathPoints(d) {
+  const tokens = d.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)/g);
+  const pts = []; let cmd = null; let cur = [0, 0]; let i = 0;
+  const num = () => { const v = Number(tokens[i++]); assert.ok(Number.isFinite(v), 'number in path'); return v; };
+  while (i < tokens.length) {
+    if (/[A-Za-z]/.test(tokens[i])) { cmd = tokens[i++]; assert.ok('MLHVCZ'.includes(cmd), `only absolute M/L/H/V/C/Z commands (found ${cmd})`); if (cmd === 'Z') { continue; } }
+    if (cmd === 'M' || cmd === 'L') { cur = [num(), num()]; pts.push(cur); } else if (cmd === 'H') { cur = [num(), cur[1]]; pts.push(cur); } else if (cmd === 'V') { cur = [cur[0], num()]; pts.push(cur); } else if (cmd === 'C') { for (let k = 0; k < 3; k++) { cur = [num(), num()]; pts.push(cur); } } else { assert.fail('number without a command'); }
+  }
+  return pts;
+}
+const ext = (pts) => ({ x0: Math.min(...pts.map((p) => p[0])), x1: Math.max(...pts.map((p) => p[0])), y0: Math.min(...pts.map((p) => p[1])), y1: Math.max(...pts.map((p) => p[1])) });
+const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
+// Cells of a 32-unit grid whose centre lies inside a polygon made of the path's vertices.
+function polygonCells(d) {
+  const poly = pathPoints(d);
+  const inside = (x, y) => { let c = false; for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) { const [xa, ya] = poly[a]; const [xb, yb] = poly[b]; if ((ya > y) !== (yb > y) && x < ((xb - xa) * (y - ya)) / (yb - ya) + xa) { c = !c; } } return c; };
+  const cells = [];
+  for (let y = 0; y < 32; y++) { for (let x = 0; x < 32; x++) { if (inside(x + 0.5, y + 0.5)) { cells.push(`${x},${y}`); } } }
+  return cells;
+}
+
+// Name geometry of the supplied file: group offset, ink extents, capital height.
+function nameGeometry(src) {
+  const svg = parseXml(src);
+  const [iconG, nameG] = svg.children.filter((c) => c.name === 'g');
+  const scale = Number(/scale\(([\d.]+)\)/.exec(iconG.attrs.transform)[1]);
+  const [nx, ny] = /^translate\(([\d.]+) ([\d.]+)\)$/.exec(nameG.attrs.transform).slice(1).map(Number);
+  const [p1, p2] = nameG.children;
+  const dx2 = Number(/^translate\(([\d.]+) 0\)$/.exec(p2.attrs.transform)[1]);
+  const e1 = ext(pathPoints(p1.attrs.d)); const e2 = ext(pathPoints(p2.attrs.d));
+  const firstSubpath = ext(pathPoints(p1.attrs.d.split('Z')[0]));
+  return { scale, iconSize: 32 * scale, nx, ny, inkLeft: nx + e1.x0, inkRight: nx + Math.max(e1.x1, dx2 + e2.x1), top: ny + Math.min(e1.y0, e2.y0), bottom: ny + Math.max(e1.y1, e2.y1), capHeight: -firstSubpath.y0, baselineOfT: firstSubpath.y1 };
+}
+
+test('TEX-851: the light A3 logo is the CEO-supplied SVG, byte for byte (pinned fixture, documented newline policy)', () => {
+  const fixture = readBytes(FIXTURE);
+  assert.equal(fixture.length, FIXTURE_BYTES, 'fixture length');
+  assert.equal(sha256(fixture), FIXTURE_SHA256, 'fixture SHA-256 (the literal from the brief)');
+  const light = readBytes(A3P.light);
+  assert.ok(light.equals(fixture), `${A3P.light} is byte-identical to the supplied literal`);
+  for (const [f, buf] of [[FIXTURE, fixture], [A3P.light, light]]) {
+    assert.ok(!buf.includes(0x0d) && !buf.includes(0x0a), `${f}: one line, no CR or LF (no trailing newline)`);
+    assert.ok(!(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf), `${f}: no byte-order mark`);
+    assert.ok(buf.every((b) => b >= 0x20 && b <= 0x7e), `${f}: printable ASCII only`);
+  }
+  const src = light.toString('ascii');
+  assert.ok(src.startsWith('<svg xmlns="http://www.w3.org/2000/svg" width="280" height="64" viewBox="0 0 279.75 64.00">') && src.endsWith('</g></svg>'), 'starts and ends as supplied');
+  // The supplied width (280) and viewBox width (279.75) disagree; the file keeps both as supplied.
+  const svg = parseXml(src);
+  assert.deepEqual([svg.attrs.width, svg.attrs.height, svg.attrs.viewBox], ['280', '64', '0 0 279.75 64.00'], 'source sizing kept, not corrected');
+  // Every d attribute, byte for byte, in every A3 proposed file (exact and derived).
+  const want = dAttrs(fixture.toString('ascii'));
+  assert.equal(want.length, 3, 'icon T and two name paths');
+  assert.equal(want[0], 'M4 6H18V12H14V26H8V12H4Z', 'icon T path as in the brief');
+  for (const f of A3P_FILES) { assert.deepEqual(dAttrs(read(f)), want, `${f}: d attributes byte-identical to the supplied literal`); }
+  // Outlines, not live text: the exact files contain no text and name no font.
+  for (const f of [A3P.light, A3P.dark]) { assert.doesNotMatch(read(f), /<text|<tspan|font-/, `${f} has no live text or font`); }
+  assert.equal(fs.readFileSync(path.join(ROOT, '.gitattributes'), 'utf8').split('\n').filter((l) => /-text\b/.test(l)).length >= 2, true, '.gitattributes protects the exact bytes');
+});
+
+test('TEX-851: the dark A3 logo changes only the first name fill to #ffffff and the second to #8cc0ff', () => {
+  const light = readBytes(FIXTURE).toString('ascii');
+  const dark = read(A3P.dark);
+  checkDark(light, dark);
+  assert.deepEqual(fillAttrs(dark), ['#0b5cad', '#ffffff', '#ffbf47', '#ffffff', '#8cc0ff'], 'dark fills: icon unchanged, name white and light blue');
+  for (const fill of ['#ffffff', '#8cc0ff']) { assert.ok(contrast(fill, DARK_BG) >= 4.5, `${fill} on ${DARK_BG}`); }
+  for (const fill of ['#14213d', '#0b5cad']) { assert.ok(contrast(fill, LIGHT_BG) >= 4.5, `${fill} on ${LIGHT_BG}`); }
+});
+
+test('TEX-851: the A3 icon is unchanged (favicon file pinned, supplied icon paints the same shapes)', () => {
+  assert.equal(sha256(readBytes(ICONS.A3)), ICON_A3_SHA256, 'texytechy-icon-a3.svg is byte-identical to the fa5b11a version');
+  const src = readBytes(FIXTURE).toString('ascii');
+  const g = parseXml(src).children.find((c) => c.name === 'g');
+  assert.equal(g.attrs.transform, 'translate(0 0) scale(2.0)', 'icon drawn at twice the 32-unit size');
+  const [tile, tPath, spark] = g.children;
+  const [iconTile, , , iconSpark] = all(parseXml(read(ICONS.A3))).filter((e) => e.name === 'rect');
+  assert.deepEqual(tile.attrs, iconTile.attrs, 'tile identical to the A3 icon');
+  assert.deepEqual(spark.attrs, iconSpark.attrs, 'spark identical to the A3 icon');
+  assert.equal(tPath.attrs.fill, PALETTE.white);
+  // The supplied T is one path; the A3 icon draws it as two rects. Both cover the same cells.
+  const grid = paint(read(ICONS.A3));
+  const white = []; grid.forEach((row, y) => row.forEach((c, x) => { if (c === PALETTE.white) { white.push(`${x},${y}`); } }));
+  assert.deepEqual(polygonCells(tPath.attrs.d), white, 'supplied T path covers exactly the A3 crossbar and stem cells');
+  assert.equal(white.length, 14 * 6 + 6 * 14, 'A3 T area: 14x6 crossbar + 6x14 stem below it');
+  // Every A3 proposed file carries this icon group unchanged except the monochrome colours.
+  const iconGroup = src.slice(src.indexOf('<g transform="translate(0 0) scale(2.0)">'), src.indexOf('</g>') + 4);
+  for (const f of [A3P.light, A3P.dark, A3P.taglineLight, A3P.taglineDark]) { assert.ok(read(f).includes(iconGroup), `${f} keeps the icon group byte for byte`); }
+});
+
+test('TEX-851: name geometry matches the brief (44 percent capital height, gap about a quarter icon width, inside the drawing)', () => {
+  const n = nameGeometry(read(A3P.light));
+  assert.equal(n.iconSize, 64);
+  near(n.capHeight, 28.16, 'capital height of T');
+  near(n.capHeight / n.iconSize, 0.44, 'capital height / icon height');
+  near(n.baselineOfT, 0, 'T sits on the baseline');
+  near(n.nx - n.iconSize, 16.64, 'name origin after the icon');
+  const gap = n.inkLeft - n.iconSize;
+  near(gap, 18.06, 'visible gap from icon to T');
+  assert.ok(gap / n.iconSize > 0.2 && gap / n.iconSize < 0.3, `gap ${gap} is about one quarter of the icon width`);
+  near(n.inkRight, 279.15, 'right ink edge');
+  assert.ok(n.inkRight <= 279.75 && n.top >= 0 && n.bottom <= 64, `name inside the 279.75 x 64 viewBox (${n.top}..${n.bottom})`);
+  near(n.bottom, 54.13, 'descender bottom');
+});
+
+// The tagline rule, as literal spec strings.
+const TAGLINE_ROOT = '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="80" viewBox="0 0 279.75 80.00">';
+const SUPPLIED_ROOT = '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="64" viewBox="0 0 279.75 64.00">';
+const taglineText = (fill) => `<text x="82.06" y="74" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" textLength="197.09" lengthAdjust="spacing" fill="${fill}">Custom Software &amp; AI Integration</text>`;
+const withTagline = (src, fill) => replaceOnce(replaceOnce(src, SUPPLIED_ROOT, TAGLINE_ROOT, 'root tag'), '</g></svg>', '</g>' + taglineText(fill) + '</svg>', 'end');
+function expectedMono(light) {
+  let s = replaceOnce(light, '<rect width="32" height="32" rx="7" fill="#0b5cad"/>', '<rect width="32" height="32" rx="7" fill="#14213d"/>', 'tile');
+  s = replaceOnce(s, '<rect x="22" y="6" width="6" height="6" fill="#ffbf47"/>', '<rect x="22" y="6" width="6" height="6" fill="#ffffff"/>', 'spark');
+  return replaceOnce(s, NAME2_FILL, '" fill="#14213d" transform="translate(92.13 0)"/>', 'second name path fill');
+}
+
+test('TEX-851: derived tagline (light and dark) and monochrome keep the exact icon and name and add only what the brief describes', () => {
+  const light = readBytes(FIXTURE).toString('ascii');
+  const dark = expectedDark(light);
+  assert.equal(read(A3P.taglineLight), withTagline(light, PALETTE.slate), 'tagline light = exact light + 80-unit canvas + grey tagline');
+  assert.equal(read(A3P.taglineDark), withTagline(dark, PALETTE.mist), 'tagline dark = exact dark + 80-unit canvas + light grey tagline');
+  assert.equal(read(A3P.mono), expectedMono(light), 'monochrome = exact light with ink tile, white spark, ink name');
+  const n = nameGeometry(light);
+  for (const [f, bg, fill] of [[A3P.taglineLight, LIGHT_BG, PALETTE.slate], [A3P.taglineDark, DARK_BG, PALETTE.mist]]) {
+    const svg = parseXml(read(f));
+    const t = svg.children.find((c) => c.name === 'text');
+    assert.equal(t.text, 'Custom Software &amp; AI Integration', f + ' tagline text');
+    assert.equal(t.attrs['font-weight'], '400', f + ' regular weight');
+    assert.match(t.attrs['font-family'], /^system-ui, .*sans-serif$/, f + ' system font, no font file');
+    assert.equal(t.attrs.fill, fill, f + ' grey');
+    assert.ok(contrast(fill, bg) >= 4.5, `${f}: ${fill} on ${bg} = ${contrast(fill, bg).toFixed(2)}`);
+    near(Number(t.attrs.x), Number(n.inkLeft.toFixed(2)), f + ' tagline starts under the T');
+    near(Number(t.attrs.textLength), Number((n.inkRight - n.inkLeft).toFixed(2)), f + ' tagline fitted to the name width');
+    assert.equal(t.attrs.lengthAdjust, 'spacing', f + ' fitting changes letter spacing, not letter shapes');
+    // Slight letter spacing: the fitted width is about 0.56 em per character, wider than the
+    // roughly 0.5 em natural width of a regular sans font (an estimate; not rendered here).
+    const emPerChar = Number(t.attrs.textLength) / Number(t.attrs['font-size']) / 'Custom Software & AI Integration'.length;
+    assert.ok(emPerChar > 0.5 && emPerChar < 0.62, `${f}: ${emPerChar.toFixed(3)} em per character`);
+    const fs11 = Number(t.attrs['font-size']);
+    assert.ok(Number(t.attrs.y) - 0.75 * fs11 > n.bottom, f + ' tagline sits below the name descenders');
+    assert.ok(Number(t.attrs.y) + 0.25 * fs11 <= 80, f + ' tagline descenders inside the 80-unit canvas');
+  }
+  const monoFills = new Set(fillAttrs(read(A3P.mono)));
+  assert.deepEqual([...monoFills].sort(), [PALETTE.ink, PALETTE.white], 'monochrome uses only ink and white');
+  assert.deepEqual(fillAttrs(read(A3P.mono)), ['#14213d', '#ffffff', '#ffffff', '#14213d', '#14213d'], 'ink tile, white T and spark, ink name');
+});
+
+// Preview page parts for TEX-851.
+function checkA3Proposed(html) {
+  const order = ['concept-a3-proposed', 'a3-derived', 'refine-compare', 'concept-a3', 'concept-a4'].map((id) => elementById(html, id));
+  for (let k = 1; k < order.length; k++) { assert.ok(order[k - 1].end <= order[k].start, `${order[k - 1].open} ends before ${order[k].open}`); }
+  assert.deepEqual([...html.matchAll(/<link\b[^>]*\bicon\b[^>]*>/gi)].map((m) => m[0]), ['<link rel="icon" type="image/svg+xml" href="brand/texytechy-icon-a3.svg">'], 'favicon stays the unchanged A3 icon');
+  // Every A3 proposed image keeps the file's own width:height proportion (no rewriting of the source).
+  for (const m of html.matchAll(/<img\b[^>]*>/g)) {
+    const src = /\ssrc="([^"]*)"/.exec(m[0])[1];
+    if (!A3P_FILES.includes(src)) { continue; }
+    const svg = parseXml(read(src));
+    const [w, h] = [/\swidth="(\d+)"/.exec(m[0])[1], /\sheight="(\d+)"/.exec(m[0])[1]].map(Number);
+    near(w / h, Number(svg.attrs.width) / Number(svg.attrs.height), `${src} shown at ${w}x${h}`);
+  }
+  const p = (id) => elementById(html, id).inner;
+  for (const [id, f] of [['a3p-light', A3P.light], ['a3p-dark', A3P.dark], ['a3d-light', A3P.mono]]) {
+    assert.ok(p(id).includes(`class="logo-h32" src="${f}" width="140" height="32"`), `${id}: 32 px-high logo`);
+    assert.ok(p(id).includes(`class="logo-full" src="${f}" width="560" height="128"`), `${id}: full logo`);
+  }
+  for (const [id, f] of [['a3d-light', A3P.taglineLight], ['a3d-dark', A3P.taglineDark]]) { assert.ok(p(id).includes(`class="logo-full" src="${f}" width="560" height="160"`), `${id}: tagline full logo`); }
+  assert.ok(!p('a3d-dark').includes(A3P.mono), 'monochrome (ink) is not shown on the dark ink panel');
+  for (const id of ['a3p-light', 'a3p-dark']) {
+    for (const size of [128, 64, 32, 16]) { assert.ok(p(id).includes(`src="${ICONS.A3}" width="${size}" height="${size}" alt="Selected A3 icon, ${size <= 32 ? 'exactly ' : ''}${size} px`), `${id}: icon ${size} px`); }
+    assert.ok(p(id).includes(`<div class="tab-mock"><img class="exact" src="${ICONS.A3}" width="16" height="16" alt="">Texytechy | Home</div>`), `${id}: tab mock`);
+  }
+  const tp = sectionText(html, 'concept-a3-proposed');
+  assert.match(tp, /The light logo is the SVG file the CEO supplied .* stored byte for byte as brand\/texytechy-logo-a3-proposed\.svg/, 'exact source named');
+  assert.match(tp, /declares a width of 280 but a viewBox 279\.75 units wide\. The file is kept exactly as supplied and not corrected\./, 'source sizing contradiction reported');
+  assert.match(tp, /44 percent of the 64-unit icon height/, 'capital height stated');
+  const td = sectionText(html, 'a3-derived');
+  assert.match(td, /Derived from the description, not exact supplied artwork\./, 'derived versions labelled');
+  assert.match(pageText(elementById(html, 'a3-derived-title').inner), /derived from the CEO's description/, 'derived heading');
+  const css = read('brand/logo-preview.css');
+  assert.match(css, /\.logo-h32 \{ display: block; width: 140px; height: 32px;/, '32 px-high logo box keeps 280:64');
+  assert.match(css, /\.logo-full \{ display: block; width: 100%; max-width: 560px; height: auto;/, 'full logo scales with its own proportion');
+}
+
+test('TEX-851: preview shows the adjusted A3 full and 32 px high, icon 128/64/32/16, tab mocks on light and dark, and labels the derived versions', () => {
+  const html = read(PREVIEW);
+  checkA3Proposed(html);
+  checkSelection(html);
+  checkPanels(html);
+});
+
+test('the TEX-851 checks fail for the intended reason on broken copies of the real files and page', () => {
+  const light = readBytes(FIXTURE).toString('ascii');
+  const dark = read(A3P.dark);
+  checkDark(light, dark);
+  const darkBroken = {
+    'all brand blue replaced (tile changed too)': [light.replace(/#14213d/, '#ffffff').replace(/#0b5cad/g, '#8cc0ff'), /exactly the two name fill replacements/],
+    'only the first name fill changed': [light.replace('#14213d', '#ffffff'), /exactly the two name fill replacements/],
+    'first name fill off by one': [dark.replace('fill="#ffffff"/><path d="M12.91', 'fill="#fffffe"/><path d="M12.91'), /exactly the two name fill replacements/],
+    'trailing newline added': [dark + '\n', /exactly the two name fill replacements/],
+    'spark recoloured': [dark.replace('#ffbf47', '#ffffff'), /exactly the two name fill replacements/]
+  };
+  for (const [what, [bad, why]] of Object.entries(darkBroken)) {
+    assert.notEqual(bad, dark, what + ' changed the file');
+    assert.throws(() => checkDark(light, bad), (e) => { assert.match(e.message, why, what); return true; }, what);
+  }
+  // A one-character change to the light literal changes the fixture hash and the d comparison.
+  const nudged = light.replace('M1.42 -23.38', 'M1.42 -23.39');
+  assert.notEqual(sha256(Buffer.from(nudged)), FIXTURE_SHA256, 'hash detects a changed outline');
+  assert.notDeepEqual(dAttrs(nudged), dAttrs(light), 'd comparison detects a changed outline');
+  // A T path that differs from the A3 icon is detected by the cell comparison.
+  assert.notDeepEqual(polygonCells('M4 6H20V12H16V26H8V12H4Z'), polygonCells('M4 6H18V12H14V26H8V12H4Z'), 'A1-width T differs from A3');
+  assert.throws(() => pathPoints('M4 6h14z'), /only absolute/, 'relative commands are rejected, not misread');
+  const html = read(PREVIEW);
+  checkA3Proposed(html);
+  const pages = {
+    'derived label removed': [html.replace('Derived from the description, not exact supplied artwork.', 'Final artwork.'), /derived versions labelled/],
+    'sizing contradiction note removed': [html.replace('The file is kept exactly as supplied and not corrected.', ''), /source sizing contradiction reported/],
+    'small logo squeezed to 132 px': [html.replace(`class="logo-h32" src="${A3P.dark}" width="140" height="32"`, `class="logo-h32" src="${A3P.dark}" width="132" height="32"`), /shown at 132x32/],
+    '16 px icon removed from the dark panel': [(() => { const d = elementById(html, 'a3p-dark'); return html.slice(0, d.start) + d.outer.replace(/<li><img class="exact" src="brand\/texytechy-icon-a3\.svg" width="16" height="16" alt="Selected[^"]*">16 px<\/li>/, '') + html.slice(d.end); })(), /a3p-dark: icon 16 px/],
+    'favicon swapped to the lockup': [html.replace('<link rel="icon" type="image/svg+xml" href="brand/texytechy-icon-a3.svg">', `<link rel="icon" type="image/svg+xml" href="${A3P.light}">`), /favicon stays the unchanged A3 icon/],
+    'derived section moved after the comparison': [(() => { const s = elementById(html, 'a3-derived'); const h = html.slice(0, s.start) + html.slice(s.end); return h.replace('</main>', s.outer + '</main>'); })(), /id="a3-derived".* ends before|ends before .*id="a3-derived"/]
+  };
+  for (const [what, [bad, why]] of Object.entries(pages)) {
+    assert.notEqual(bad, html, what + ' changed the page');
+    assert.throws(() => checkA3Proposed(bad), (e) => { assert.match(e.message, why, what); return true; }, what);
   }
 });

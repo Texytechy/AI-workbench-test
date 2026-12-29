@@ -20,10 +20,75 @@
     <section class="preview-hero" aria-labelledby="page-title">
       <div class="container">
         <h1 id="page-title">Texytechy logo and website icon: preview</h1>
-        <p class="lead">Two original concepts drawn by the team as plain SVG shapes, in the colours of the current prototype website. Concept A now appears twice: the <strong>earlier version (A1)</strong>, kept unchanged, and a <strong>revised version (A2)</strong> with two changes, so the two can be compared side by side. Two further refinements of A1, <strong>A3</strong> and <strong>A4</strong>, start from the unchanged A1 and do not use the A2 notch; each has a design note listing its exact changes versus A1. All four versions are shown at tab size below.</p>
-        <p class="selected-summary" id="selected-status"><span class="selected-badge">Selected</span> <strong>The CEO selected Option A3</strong> (TEX-845): the Spark T with even strokes. The selected A3 icon is the icon of this browser tab. A1, A2, A4 and Concept B stay on this page for comparison only. The small adjustments the CEO mentioned have not been received as exact instructions yet, so the A3 artwork is unchanged from TEX-842 and those adjustments are pending. <a href="#concept-a3">Go to the selected A3</a>.</p>
-        <p><a href="#refine-compare">A1, A2, A3 and A4 at favicon sizes</a> &middot; <a href="#concept-a3">Selected A3</a> &middot; <a href="#concept-a4">Refined A4</a> &middot; <a href="#concept-a2">Revised A2</a> &middot; <a href="#favicon-compare">A1 versus A2 at favicon sizes</a> &middot; <a href="#concept-a">Earlier A1</a> &middot; <a href="#concept-b">Concept B</a></p>
-        <p>Every image on this page is a local SVG file in <code>brand/</code>, loaded by a relative path. The page needs no build step, server, script, web font or network. Wordmarks use the same system font stack as the website, so the letter shapes differ slightly between operating systems. <a href="index.html">Back to the prototype home page</a>.</p>
+        <p class="lead">Two original concepts drawn by the team as plain SVG shapes, in the colours of the current prototype website. Concept A now appears twice: the <strong>earlier version (A1)</strong>, kept unchanged, and a <strong>revised version (A2)</strong> with two changes, so the two can be compared side by side. Two further refinements of A1, <strong>A3</strong> and <strong>A4</strong>, start from the unchanged A1 and do not use the A2 notch; each has a design note listing its exact changes versus A1. All four versions are shown at tab size below. The CEO then selected A3 and supplied exact adjustments for it; the proposed A3 logo built from them comes first.</p>
+        <p class="selected-summary" id="selected-status"><span class="selected-badge">Selected</span> <strong>The CEO selected Option A3</strong> (TEX-845): the Spark T with even strokes. The selected A3 icon is the icon of this browser tab. A1, A2, A4 and Concept B stay on this page for comparison only. The CEO has since supplied the exact adjustments (TEX-850): the A3 icon stays unchanged and the name "Texytechy" becomes fixed Inter Bold letter outlines. They are applied in the proposed A3 logo, which uses the CEO's supplied SVG file exactly. <a href="#concept-a3-proposed">Go to the proposed A3 logo</a>.</p>
+        <p><a href="#concept-a3-proposed">Proposed A3 with the CEO's adjustments</a> &middot; <a href="#a3-derived">A3 tagline and monochrome (derived)</a> &middot; <a href="#refine-compare">A1, A2, A3 and A4 at favicon sizes</a> &middot; <a href="#concept-a3">A3 before the adjustments</a> &middot; <a href="#concept-a4">Refined A4</a> &middot; <a href="#concept-a2">Revised A2</a> &middot; <a href="#favicon-compare">A1 versus A2 at favicon sizes</a> &middot; <a href="#concept-a">Earlier A1</a> &middot; <a href="#concept-b">Concept B</a></p>
+        <p>Every image on this page is a local SVG file in <code>brand/</code>, loaded by a relative path. The page needs no build step, server, script, web font or network. The proposed A3 logo draws its name with fixed letter outlines. The other wordmarks and the derived tagline use the same system font stack as the website, so their letter shapes differ slightly between operating systems. <a href="index.html">Back to the prototype home page</a>.</p>
+      </div>
+    </section>
+
+    <section class="concept selected" id="concept-a3-proposed" aria-labelledby="concept-a3-proposed-title">
+      <div class="container">
+        <h2 id="concept-a3-proposed-title"><span class="selected-badge">Selected</span> Option A3 with the CEO's adjustments (proposed)</h2>
+        <p id="a3p-source-note"><strong>Exact CEO artwork.</strong> The light logo is the SVG file the CEO supplied (TEX-845, relayed in TEX-850), stored byte for byte as <code>brand/texytechy-logo-a3-proposed.svg</code>. The dark logo, <code>brand/texytechy-logo-a3-proposed-dark.svg</code>, is the same file with exactly the two fills changed that the CEO specified: "Texy" from ink #14213d to white #ffffff and "techy" from brand blue #0b5cad to light blue #8cc0ff. The icon fills are unchanged.</p>
+        <ol class="changes">
+          <li><strong>Icon unchanged.</strong> The A3 icon (white T with even 6-unit strokes, separate amber spark, rounded brand-blue tile) has the same shapes as the TEX-842 artwork. <code>brand/texytechy-icon-a3.svg</code> is unchanged and is still the icon of this browser tab.</li>
+          <li><strong>Name as fixed outlines.</strong> "Texytechy" is drawn with fixed Inter Bold letter outlines supplied by the CEO, not live text, so it looks the same on every computer and needs no font file. The capital height is 28.16 units, 44 percent of the 64-unit icon height, with natural letter spacing.</li>
+          <li><strong>Gap.</strong> The name starts 16.64 units after the icon, about one quarter of the 64-unit icon width; the visible gap to the T is 18.06 units because the letter has its own small side space.</li>
+          <li><strong>Name only.</strong> "Texytechy" alone, without "Ventures LLC".</li>
+        </ol>
+        <p class="note" id="a3p-size-note">Sizing note: the supplied file declares a width of 280 but a viewBox 279.75 units wide. The file is kept exactly as supplied and not corrected. This page shows it at 560 by 128 px and at 140 by 32 px, the file's own 280 by 64 proportion; a browser centres the 279.75-unit drawing in that box, which leaves at most 0.25 px of empty space on each side.</p>
+
+        <div class="swatch-row">
+          <div class="panel light" id="a3p-light">
+            <h3>On a light background</h3>
+            <img class="logo-full" src="brand/texytechy-logo-a3-proposed.svg" width="560" height="128" alt="Texytechy logo, selected A3 with the CEO adjustments, full logo, light background">
+            <img class="logo-h32" src="brand/texytechy-logo-a3-proposed.svg" width="140" height="32" alt="Texytechy logo, selected A3 with the CEO adjustments, 32 px high, light background">
+            <ul class="icon-sizes">
+              <li><img src="brand/texytechy-icon-a3.svg" width="128" height="128" alt="Selected A3 icon, 128 px">128 px</li>
+              <li><img src="brand/texytechy-icon-a3.svg" width="64" height="64" alt="Selected A3 icon, 64 px">64 px</li>
+              <li><img class="exact" src="brand/texytechy-icon-a3.svg" width="32" height="32" alt="Selected A3 icon, exactly 32 px">32 px</li>
+              <li><img class="exact" src="brand/texytechy-icon-a3.svg" width="16" height="16" alt="Selected A3 icon, exactly 16 px">16 px</li>
+            </ul>
+            <div class="tab-mock"><img class="exact" src="brand/texytechy-icon-a3.svg" width="16" height="16" alt="">Texytechy | Home</div>
+          </div>
+          <div class="panel dark" id="a3p-dark">
+            <h3>On a dark background</h3>
+            <img class="logo-full" src="brand/texytechy-logo-a3-proposed-dark.svg" width="560" height="128" alt="Texytechy logo, selected A3 with the CEO adjustments, full logo, dark background">
+            <img class="logo-h32" src="brand/texytechy-logo-a3-proposed-dark.svg" width="140" height="32" alt="Texytechy logo, selected A3 with the CEO adjustments, 32 px high, dark background">
+            <ul class="icon-sizes">
+              <li><img src="brand/texytechy-icon-a3.svg" width="128" height="128" alt="Selected A3 icon, 128 px, dark background">128 px</li>
+              <li><img src="brand/texytechy-icon-a3.svg" width="64" height="64" alt="Selected A3 icon, 64 px, dark background">64 px</li>
+              <li><img class="exact" src="brand/texytechy-icon-a3.svg" width="32" height="32" alt="Selected A3 icon, exactly 32 px, dark background">32 px</li>
+              <li><img class="exact" src="brand/texytechy-icon-a3.svg" width="16" height="16" alt="Selected A3 icon, exactly 16 px, dark background">16 px</li>
+            </ul>
+            <div class="tab-mock"><img class="exact" src="brand/texytechy-icon-a3.svg" width="16" height="16" alt="">Texytechy | Home</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="concept" id="a3-derived" aria-labelledby="a3-derived-title">
+      <div class="container">
+        <h2 id="a3-derived-title">A3 tagline and monochrome versions: derived from the CEO's description</h2>
+        <p id="a3d-derived-note"><strong>Derived from the description, not exact supplied artwork.</strong> The CEO described these versions in words; the team built them from the exact A3 file above. Their icon and name shapes are copied unchanged from that file.</p>
+        <ol class="changes">
+          <li><strong>Tagline (light and dark).</strong> "Custom Software &amp; AI Integration" under the name, in regular grey system-font text (size 11 units), fitted with slightly widened letter spacing to the 197.09-unit width of the name, starting under the T. Grey #3d4a63 on light and #c9d1de on dark, both colours of the website stylesheet. The drawing is 80 units high instead of 64 to make room. Because the tagline is live text, its letter shapes depend on each computer's system font. It is too small to read in a 32 px-high logo, so it is shown at full size only.</li>
+          <li><strong>Monochrome.</strong> Ink #14213d icon tile with a white T and a white spark, and the whole name in ink #14213d. It is meant for light backgrounds and is shown on the light panel only: on the dark ink panel the tile and name would disappear.</li>
+        </ol>
+
+        <div class="swatch-row">
+          <div class="panel light" id="a3d-light">
+            <h3>On a light background</h3>
+            <img class="logo-full" src="brand/texytechy-logo-a3-proposed-tagline.svg" width="560" height="160" alt="Texytechy logo, selected A3 with tagline Custom Software and AI Integration, derived, full logo, light background">
+            <img class="logo-full" src="brand/texytechy-logo-a3-proposed-mono.svg" width="560" height="128" alt="Texytechy logo, selected A3 monochrome, derived, full logo, light background">
+            <img class="logo-h32" src="brand/texytechy-logo-a3-proposed-mono.svg" width="140" height="32" alt="Texytechy logo, selected A3 monochrome, derived, 32 px high, light background">
+          </div>
+          <div class="panel dark" id="a3d-dark">
+            <h3>On a dark background</h3>
+            <img class="logo-full" src="brand/texytechy-logo-a3-proposed-tagline-dark.svg" width="560" height="160" alt="Texytechy logo, selected A3 with tagline Custom Software and AI Integration, derived, full logo, dark background">
+          </div>
+        </div>
       </div>
     </section>
 
@@ -70,10 +135,10 @@
       </div>
     </section>
 
-    <section class="concept selected" id="concept-a3" aria-labelledby="concept-a3-title">
+    <section class="concept" id="concept-a3" aria-labelledby="concept-a3-title">
       <div class="container">
-        <h2 id="concept-a3-title"><span class="selected-badge">Selected</span> Concept A, refined version (A3): Spark T with even strokes</h2>
-        <p id="a3-selected-note"><strong>Selected by the CEO (TEX-845).</strong> A3 is the chosen logo and icon; its icon is the favicon of this page. The selection applies to this preview only: the website pages are unchanged, and adding the logo and favicon to them is a separate CEO decision. Small adjustments mentioned by the CEO are pending: their exact text was not available, so none have been made and the artwork below is the TEX-842 version.</p>
+        <h2 id="concept-a3-title">Concept A, refined version (A3): Spark T with even strokes, before the CEO's adjustments</h2>
+        <p id="a3-selected-note"><strong>Option A3 as the CEO selected it (TEX-845), before the adjustments.</strong> This is the TEX-842 artwork, kept for comparison. Its icon is unchanged and is still the icon of this browser tab; its logo uses the earlier system-font wordmark, which the CEO's adjustments replace with fixed letter outlines in the proposed A3 logo at the top of this page. The selection applies to this preview only: the website pages are unchanged, and adding the logo and favicon to them is a separate CEO decision.</p>
         <p><strong>Design note (changes versus A1).</strong> A3 keeps everything that makes A1 work: the solid white T on the rounded brand-blue tile, the separate amber square spark level with the crossbar in the top-right, the same palette and the same wordmark. Only the T is lighter and the spark gets more air:</p>
         <ol class="changes">
           <li><strong>Even stroke weight.</strong> The stem is 6 units wide instead of 8, the same as the 6-unit crossbar height, so the T has one stroke weight (A1: 6 crossbar, 8 stem). At 16 px the stem is 3 px instead of 4 px.</li>
@@ -85,8 +150,8 @@
         <div class="swatch-row">
           <div class="panel light" id="a3-light">
             <h3>On a light background</h3>
-            <img class="logo-large" src="brand/texytechy-logo-a3.svg" width="528" height="128" alt="Texytechy logo, selected concept A3, large, light background">
-            <img class="logo-small" src="brand/texytechy-logo-a3.svg" width="132" height="32" alt="Texytechy logo, selected concept A3, small, light background">
+            <img class="logo-large" src="brand/texytechy-logo-a3.svg" width="528" height="128" alt="Texytechy logo, concept A3 before the CEO adjustments, large, light background">
+            <img class="logo-small" src="brand/texytechy-logo-a3.svg" width="132" height="32" alt="Texytechy logo, concept A3 before the CEO adjustments, small, light background">
             <ul class="icon-sizes">
               <li><img src="brand/texytechy-icon-a3.svg" width="128" height="128" alt="Selected A3 icon, 128 px">128 px</li>
               <li><img src="brand/texytechy-icon-a3.svg" width="64" height="64" alt="Selected A3 icon, 64 px">64 px</li>
@@ -97,8 +162,8 @@
           </div>
           <div class="panel dark" id="a3-dark">
             <h3>On a dark background</h3>
-            <img class="logo-large" src="brand/texytechy-logo-a3-dark.svg" width="528" height="128" alt="Texytechy logo, selected concept A3, large, dark background">
-            <img class="logo-small" src="brand/texytechy-logo-a3-dark.svg" width="132" height="32" alt="Texytechy logo, selected concept A3, small, dark background">
+            <img class="logo-large" src="brand/texytechy-logo-a3-dark.svg" width="528" height="128" alt="Texytechy logo, concept A3 before the CEO adjustments, large, dark background">
+            <img class="logo-small" src="brand/texytechy-logo-a3-dark.svg" width="132" height="32" alt="Texytechy logo, concept A3 before the CEO adjustments, small, dark background">
             <ul class="icon-sizes">
               <li><img src="brand/texytechy-icon-a3.svg" width="128" height="128" alt="Selected A3 icon, 128 px, dark background">128 px</li>
               <li><img src="brand/texytechy-icon-a3.svg" width="64" height="64" alt="Selected A3 icon, 64 px, dark background">64 px</li>
@@ -301,8 +366,10 @@
           <li><span class="chip amber"></span>Amber #ffbf47 (site focus outline; the spark)</li>
           <li><span class="chip white"></span>White #ffffff</li>
           <li><span class="chip sky"></span>Light blue #8cc0ff (new: "techy" on dark backgrounds)</li>
+          <li><span class="chip slate"></span>Grey #3d4a63 (site secondary text; derived tagline on light)</li>
+          <li><span class="chip mist"></span>Light grey #c9d1de (site border colour; derived tagline on dark)</li>
         </ul>
-        <p>The wordmark keeps the website's current header style: "Texy" in ink and "techy" in brand blue, bold, one word. On dark backgrounds it becomes white and light blue. The wordmark is live text in the system font, not outlined letter shapes.</p>
+        <p>The wordmark keeps the website's current header style: "Texy" in ink and "techy" in brand blue, bold, one word. On dark backgrounds it becomes white and light blue. In A1, A2, A3 before the adjustments, A4 and B the wordmark is live text in the system font; in the proposed A3 logo it is fixed Inter Bold letter outlines supplied by the CEO.</p>
       </div>
     </section>
 
@@ -311,10 +378,10 @@
         <h2 id="choices-title">Decisions and open choices for the CEO</h2>
         <ol class="choices">
           <li>Concept: A (Spark T). Version: <strong>A3 selected by the CEO</strong> (TEX-845). Earlier A1, revised A2, refinement A4 and Concept B stay on this page for comparison only.</li>
-          <li>Small adjustments to A3: pending. The CEO mentioned small adjustments, but their exact text was not available to the team, so none have been made. They will be applied when the exact adjustments are supplied.</li>
+          <li>Adjustments to A3: supplied by the CEO (TEX-850) and applied in the proposed A3 logo, using the CEO's exact SVG file; the dark version changes only the two name colours. The tagline and monochrome versions are derived from the CEO's description and await the CEO's review.</li>
           <li>Palette: keep the website colours as shown, or change the tile colour (for example ink for concept A) or the amber spark.</li>
-          <li>Wordmark: keep the two-colour "Texytechy" in the system font, or have the letters drawn as fixed outlines so they look identical everywhere (a later task).</li>
-          <li>Company name in the logo: "Texytechy" alone (as shown) or with "Ventures LLC" underneath.</li>
+          <li>Wordmark: the CEO chose fixed Inter Bold letter outlines for the two-colour "Texytechy" (proposed A3 logo).</li>
+          <li>Company name in the logo: the CEO chose "Texytechy" alone, without "Ventures LLC".</li>
           <li>Adoption: whether a later, separate task should add the selected A3 icon as favicon and the A3 logo to the website pages and add a PNG or ICO fallback for browsers that ignore SVG favicons. Nothing on the website pages is changed in this prototype.</li>
           <li>Trademark: the team created these concepts itself and did not copy or derive them from another brand. No trademark search or clearance has been done; that is a separate decision before any public use.</li>
         </ol>
