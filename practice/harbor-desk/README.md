@@ -2,7 +2,7 @@
 
 API: `planReminders(csvText, targetDate)` from `reminder-plan.js` (CommonJS, no dependencies) returns
 `{ reminders: [{ date, time, patient_ref, phone_ref }], skipped }`, reminders sorted by `time`; equal times keep input order.
-CSV: first non-blank line is a header naming `date,time,patient_ref,phone_ref` (any order, each once, else it throws).
+CSV: first non-blank line is a header naming `date,time,patient_ref,phone_ref` (any order, each once, exactly four columns: an extra or trailing empty column throws).
 Plain comma splitting only: no quoted fields or embedded commas. CRLF/LF, a leading BOM, blank lines and spaces around fields are accepted.
 Dates are ISO `YYYY-MM-DD` and must exist on the calendar (leap years checked); times are 24-hour zero-padded `HH:mm`.
 `skipped` counts rows with a wrong column count or a missing/malformed date or time, whatever their date.

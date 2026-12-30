@@ -34,8 +34,12 @@ function planReminders(csvText, targetDate) {
 
   const header = rows[0].split(',').map(name => name.trim());
   const missing = COLUMNS.filter(name => !header.includes(name));
-  if (missing.length > 0 || new Set(header).size !== header.length) {
-    throw new Error(`CSV header must contain each of: ${COLUMNS.join(',')}`);
+  if (
+    header.length !== COLUMNS.length ||
+    missing.length > 0 ||
+    new Set(header).size !== header.length
+  ) {
+    throw new Error(`CSV header must contain exactly these four columns, each once: ${COLUMNS.join(',')}`);
   }
   const index = Object.fromEntries(COLUMNS.map(name => [name, header.indexOf(name)]));
 

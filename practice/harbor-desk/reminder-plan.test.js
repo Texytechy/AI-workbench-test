@@ -111,4 +111,8 @@ test('invalid arguments and headers throw', () => {
   assert.throws(() => planReminders('date,time,patient_ref\n2027-01-15,09:00,P-001', '2027-01-15'), /header/);
   assert.throws(() => planReminders('2027-01-15,09:00,P-001,T-001', '2027-01-15'), /header/);
   assert.throws(() => planReminders('date,date,time,patient_ref,phone_ref', '2027-01-15'), /header/);
+  // Exactly four header columns: an extra named column or a trailing empty column is rejected.
+  assert.throws(() => planReminders('date,time,patient_ref,phone_ref,note\n2027-01-15,09:00,P-001,T-001,x', '2027-01-15'), /header/);
+  assert.throws(() => planReminders('date,time,patient_ref,phone_ref,\n2027-01-15,09:00,P-001,T-001,', '2027-01-15'), /header/);
+  assert.throws(() => planReminders('date,time,patient_ref,phone_ref,', '2027-01-15'), /header/);
 });
