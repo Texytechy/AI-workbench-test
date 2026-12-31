@@ -74,3 +74,52 @@ test('patient_ref that looks like a phone number is rejected', () => {
     /phone reference/
   );
 });
+
+// Regression tests for Staff review findings on PR #31 (invented data only).
+const REVIEW_REMINDER = { time: '09:30', patient_ref: 'P-001' };
+
+test('finding 1: removing a phone word never joins digits into a phone reference', () => {
+  const text = reminderText(REVIEW_REMINDER, 'Harbor Desk 555 call 0100');
+  assert.equal(hasPhoneReference(text), false, text);
+  assert.ok(!text.includes('555'));
+  assert.ok(!text.includes('0100'));
+  assert.ok(text.startsWith('Harbor Desk: '));
+  // Names that are nothing but a phone reference clean to empty and are rejected.
+  for (const name of ['(555) tel 0100', '020-call-7946']) {
+    assert.throws(() => reminderText(REVIEW_REMINDER, name), /practiceName is required/, name);
+  }
+  // With a real name around them the output is safe.
+  for (const name of ['Harbor (555) tel 0100 Desk', 'Harbor 020-call-7946 Desk']) {
+    const out = reminderText(REVIEW_REMINDER, name);
+    assert.equal(hasPhoneReference(out), false, out);
+    assert.ok(out.startsWith('Harbor Desk: '), out);
+  }
+});
+
+test('finding 2: truncation never creates a phone word such as Call...', () => {
+  const name = 'Harbor Desk Dental Care Group at The Bayfront Center Callisto Plaza';
+  const text = reminderText(REVIEW_REMINDER, name);
+  assert.ok(text.length <= MAX_SMS_LENGTH, `length ${text.length}`);
+  assert.equal(hasPhoneReference(text), false, text);
+  assert.ok(!/Call\.\.\./i.test(text), text);
+  assert.match(text, /\.\.\.: Reminder for P-001\./);
+  // Every cut position of a name full of phone-word prefixes stays safe.
+  const word = 'Callisto Telford Cellar Phoenix Mobilehome ';
+  for (let n = 1; n <= 200; n += 1) {
+    const out = reminderText(REVIEW_REMINDER, word.repeat(6).slice(0, n) + 'Z');
+    assert.ok(out.length <= MAX_SMS_LENGTH, `n=${n} length ${out.length}`);
+    assert.equal(hasPhoneReference(out), false, `n=${n}: ${out}`);
+  }
+});
+
+test('phone sanitization leaves no dangling bracket and catches underscore tokens', () => {
+  const text = reminderText(REVIEW_REMINDER, 'Harbor Desk (555) 010-0199');
+  assert.equal(text.startsWith('Harbor Desk: '), true, text);
+  assert.ok(!/[()]/.test(text), text);
+  assert.equal(hasPhoneReference('phone_ref'), true);
+  assert.equal(hasPhoneReference('call5550100'), true);
+  const underscored = reminderText(REVIEW_REMINDER, 'Harbor phone_line Desk');
+  assert.equal(hasPhoneReference(underscored), false, underscored);
+  // Balanced brackets in a normal name are kept.
+  assert.ok(reminderText(REVIEW_REMINDER, 'Harbor (Bay) Desk').startsWith('Harbor (Bay) Desk: '));
+});

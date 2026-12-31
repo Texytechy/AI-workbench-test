@@ -10,8 +10,12 @@ const ELLIPSIS = '...';
 // A phone reference: a run of 7 or more digits, optionally separated by
 // spaces, dots, dashes, slashes or brackets, optionally starting with +.
 const PHONE_LIKE_RE = /\+?\(?\d(?:[\s().\/-]*\d){6,}/g;
-// Words that point the reader to a phone number.
-const PHONE_WORD_RE = /\b(?:phone|tel|telephone|call|mobile|cell)\b/gi;
+// Words that point the reader to a phone number. Letter-only boundaries, so an
+// underscore or digit next to the word (phone_ref, call5550100) still counts.
+const PHONE_WORD_RE = /(?<!\p{L})(?:phone|tel|telephone|call|mobile|cell)(?!\p{L})/giu;
+// Safety limit for the clean-up passes; each pass removes text, so the loop
+// reaches a fixed point long before this.
+const MAX_CLEAN_PASSES = 50;
 
 function hasPhoneReference(text) {
   PHONE_LIKE_RE.lastIndex = 0;
@@ -19,12 +23,38 @@ function hasPhoneReference(text) {
   return PHONE_LIKE_RE.test(text) || PHONE_WORD_RE.test(text);
 }
 
+function removeUnbalancedParens(text) {
+  let out = text;
+  let prev;
+  do {
+    prev = out;
+    out = out.replace(/\(\s*\)/g, ' ');
+  } while (out !== prev);
+  const open = (out.match(/\(/g) || []).length;
+  const close = (out.match(/\)/g) || []).length;
+  return open === close ? out : out.replace(/[()]/g, ' ');
+}
+
+// Removes phone-like digit runs and phone words until nothing changes, so a
+// removal can never join leftovers into a new phone reference.
 function cleanPracticeName(name) {
-  return name
-    .replace(PHONE_LIKE_RE, ' ')
-    .replace(PHONE_WORD_RE, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  let out = name.replace(/_/g, ' ');
+  for (let pass = 0; pass < MAX_CLEAN_PASSES; pass += 1) {
+    PHONE_LIKE_RE.lastIndex = 0;
+    PHONE_WORD_RE.lastIndex = 0;
+    const next = removeUnbalancedParens(
+      out.replace(PHONE_LIKE_RE, ' ').replace(PHONE_WORD_RE, ' ')
+    )
+      .replace(/\s+/g, ' ')
+      .replace(/^[\s.,;:\/-]+|[\s,;:\/-]+$/g, '')
+      .trim();
+    if (next === out) break;
+    out = next;
+  }
+  if (hasPhoneReference(out)) {
+    throw new Error('practiceName could not be cleaned of phone references');
+  }
+  return out;
 }
 
 function buildText(practice, patientRef, time) {
@@ -72,11 +102,21 @@ function reminderText(reminder, practiceName) {
     // room is always > ELLIPSIS.length because patient_ref and time are bounded.
     const chars = Array.from(practice); // cut on code points, never mid-surrogate
     let cut = chars.join('');
-    while (chars.length > 0 && cut.trimEnd().length + ELLIPSIS.length > room) {
+    // Keep cutting while the result is too long OR the cut created a phone
+    // reference (for example 'Callisto' cut to 'Call...').
+    while (
+      chars.length > 0 &&
+      (cut.trimEnd().length + ELLIPSIS.length > room ||
+        hasPhoneReference(buildText(cut.trimEnd() + ELLIPSIS, ref, cleanTime)))
+    ) {
       chars.pop();
       cut = chars.join('');
     }
     text = buildText(cut.trimEnd() + ELLIPSIS, ref, cleanTime);
+  }
+  // Final guard on the whole output: never return a phone reference.
+  if (text.length > MAX_SMS_LENGTH || hasPhoneReference(text)) {
+    throw new Error('could not build a safe reminder text');
   }
   return text;
 }
