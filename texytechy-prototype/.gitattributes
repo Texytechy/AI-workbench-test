@@ -1,0 +1,4 @@
+# TEX-851: the CEO-supplied A3 SVG and its test fixture must stay byte-identical
+# (one line, no trailing newline); never convert line endings.
+brand/texytechy-logo-a3-proposed*.svg -text
+tests/fixtures/*.svg -text
